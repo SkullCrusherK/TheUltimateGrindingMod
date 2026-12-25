@@ -11,6 +11,12 @@ Points you to your next SMP goal. A client-side Fabric mod for Minecraft 1.21.11
 | H | Villager highlights on/off |
 | J | Hide or show everything SMPost draws on screen |
 
+## PVP
+
+- **Mining colors:** blocks fade from green to red as anyone breaks them, instead of showing cracks. You only
+  see it on blocks you can already see.
+- **Clear nether, water, lava and powder snow:** turns off the fog in each one. Blindness and darkness still work.
+
 ## Grinding
 
 - **Restock highlights:** open a villager once to track it. Red is sold out, green is restocked, and yellow

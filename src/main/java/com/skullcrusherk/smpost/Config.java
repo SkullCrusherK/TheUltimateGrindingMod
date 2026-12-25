@@ -10,6 +10,12 @@ import java.nio.file.Path;
 /** Settings, saved to config/smpost.json. */
 public class Config {
 	public boolean hud = true;
+	/** Color blocks from green to red as they break, instead of cracks. */
+	public boolean miningColors = true;
+	public boolean clearNether = true;
+	public boolean clearWater = true;
+	public boolean clearLava = true;
+	public boolean clearPowderSnow = true;
 	public boolean highlight = true;
 	/** How far away (in blocks) villagers are highlighted. */
 	public int highlightRange = 48;

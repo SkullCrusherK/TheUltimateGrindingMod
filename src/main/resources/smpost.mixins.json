@@ -5,8 +5,11 @@
 	"client": [
 		"ClientPacketListenerMixin",
 		"EntityMixin",
+		"FogEnvironmentMixin",
+		"LevelRendererMixin",
 		"MinecraftMixin",
-		"MultiPlayerGameModeMixin"
+		"MultiPlayerGameModeMixin",
+		"ScreenEffectRendererMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

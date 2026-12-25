@@ -1,7 +1,5 @@
 package com.skullcrusherk.smpost;
 
-import net.minecraft.client.gui.GuiGraphics;
-
 public class PvpScreen extends MenuScreen {
 	public PvpScreen() {
 		super("PVP", Tab.PVP, null);
@@ -12,14 +10,14 @@ public class PvpScreen extends MenuScreen {
 
 	@Override
 	protected void buildRows() {
+		Config config = Config.get();
+		int half = (right - left - GAP) / 2;
+		int second = left + half + GAP;
+		toggle(left, 0, half, "Mining colors", config.miningColors, on -> config.miningColors = on, "Blocks fade from green to red as they break, instead of cracks");
+		toggle(second, 0, half, "Clear nether", config.clearNether, on -> config.clearNether = on, "No fog in the Nether");
+		toggle(left, 1, half, "Clear water", config.clearWater, on -> config.clearWater = on, "No fog underwater");
+		toggle(second, 1, half, "Clear lava", config.clearLava, on -> config.clearLava = on, "No fog in lava");
+		toggle(left, 2, half, "Clear powder snow", config.clearPowderSnow, on -> config.clearPowderSnow = on, "No fog in powder snow");
 		footer();
-	}
-
-	@Override
-	public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
-		super.render(graphics, mouseX, mouseY, delta);
-		int middle = (top + bottom) / 2 - 16;
-		text(graphics, "Coming soon", middle, 0xFFFF9A6B);
-		text(graphics, "PvP overlays will live here.", middle + 14, 0xFFC9CFE4);
 	}
 }

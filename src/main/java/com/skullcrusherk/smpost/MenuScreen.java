@@ -12,6 +12,7 @@ import net.minecraft.resources.Identifier;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 /** The frame every SMPost menu shares: logo, sign tabs, a panel, and a list that can turn pages. */
 public abstract class MenuScreen extends Screen {
@@ -126,6 +127,19 @@ public abstract class MenuScreen extends Screen {
 			row(new FlatButton(right - 76, y, 48, (page + 1) + " / " + pages, () -> { }).enabled(false));
 			row(new FlatButton(right - 24, y, 24, ">", () -> turn(1)).enabled(page < pages - 1));
 		}
+	}
+
+	/** An on/off setting that saves itself. */
+	protected void toggle(int x, int line, int width, String name, boolean on, Consumer<Boolean> set, String hint) {
+		row(new FlatButton(x, top + line * ROW, width, name, () -> {
+			set.accept(!on);
+			saveAndRefresh();
+		}).toggle(on).hint(hint));
+	}
+
+	protected void saveAndRefresh() {
+		Config.save();
+		refresh();
 	}
 
 	protected void firstPage() {

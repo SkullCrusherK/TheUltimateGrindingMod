@@ -2,8 +2,6 @@ package com.skullcrusherk.smpost;
 
 import net.minecraft.client.gui.GuiGraphics;
 
-import java.util.function.Consumer;
-
 public class GrindingScreen extends MenuScreen {
 	public GrindingScreen() {
 		super("Grinding", Tab.GRINDING, null);
@@ -34,18 +32,6 @@ public class GrindingScreen extends MenuScreen {
 		toggle(left, 3, half, "Auto check-off", config.autoCheck, on -> config.autoCheck = on, "Checks off a villager when you open its trades");
 		toggle(second, 3, half, "Duplicate warning", config.duplicateWarning, on -> config.duplicateWarning = on, "Asks before finding a book you already have");
 		footer();
-	}
-
-	private void toggle(int x, int line, int width, String name, boolean on, Consumer<Boolean> set, String hint) {
-		row(new FlatButton(x, top + line * ROW, width, name, () -> {
-			set.accept(!on);
-			saveAndRefresh();
-		}).toggle(on).hint(hint));
-	}
-
-	private void saveAndRefresh() {
-		Config.save();
-		refresh();
 	}
 
 	@Override

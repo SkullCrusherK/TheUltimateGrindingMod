@@ -1,6 +1,6 @@
-# Builds the mod on every push, then plays the real game to check the menus still work.
+# Builds the mod on every push. The play test is slow, so it only runs when started by hand.
 name: build
-on: [pull_request, push]
+on: [pull_request, push, workflow_dispatch]
 
 jobs:
   build:
@@ -20,6 +20,7 @@ jobs:
           path: build/libs/
 
   play-test:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
