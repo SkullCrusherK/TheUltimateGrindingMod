@@ -30,6 +30,8 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y xvfb libgl1-mesa-dri
       - run: chmod +x ./gradlew
       - run: xvfb-run -a -s "-screen 0 1280x1024x24" ./gradlew runClientGameTest
+        env:
+          JAVA_TOOL_OPTIONS: -Dfabric.client.gametest.disableNetworkSynchronizer=true
       - if: ${{ !cancelled() }}
         name: find screenshots
         run: mkdir -p shots && find . -path ./shots -prune -o -path '*screenshots*' -name '*.png' -exec cp {} shots/ \;
