@@ -124,7 +124,7 @@ public class SMPost implements ClientModInitializer {
 		if (Brewer.isRunning()) {
 			Brewer.stop(mc, "Brewing stopped. Anything still brewing is in the stands.");
 		} else if (TradeFinder.isRunning()) {
-			TradeFinder.stop(mc, "Search stopped.");
+			TradeFinder.stop(mc, "Rerolling stopped.");
 		} else if (mc.hitResult instanceof EntityHitResult hit && hit.getEntity() instanceof Villager villager
 				&& Job.ofFresh(villager) != null) {
 			mc.setScreen(new TradePickerScreen(null, villager));

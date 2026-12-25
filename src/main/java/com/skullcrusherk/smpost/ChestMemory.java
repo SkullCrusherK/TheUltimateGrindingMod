@@ -42,6 +42,8 @@ public class ChestMemory {
 	public static class Stored {
 		public String text = "";
 		public int count;
+		/** Inside a shulker box (or another item) rather than loose. */
+		public boolean nested;
 	}
 
 	public static class Chest {
@@ -52,6 +54,8 @@ public class ChestMemory {
 
 	private static final Gson GSON = new Gson();
 	private static final int OPEN_WAIT = 60;
+	/** Kept next to the dimensions, since every ender chest has the same things in it. */
+	private static final String ENDER = "ender_chest";
 
 	/** World, then dimension, then block position. */
 	private static Map<String, Map<String, Map<Long, Chest>>> worlds;
@@ -67,7 +71,7 @@ public class ChestMemory {
 	public static void onUse(Minecraft mc, BlockPos pos) {
 		if (mc.level == null) return;
 		BlockState state = mc.level.getBlockState(pos);
-		if (!state.hasBlockEntity() || state.getBlock() instanceof EnderChestBlock) return;
+		if (!state.hasBlockEntity()) return;
 		lastUsed = pos.immutable();
 		lastUsedAt = mc.level.getGameTime();
 	}
@@ -94,12 +98,19 @@ public class ChestMemory {
 	private static void record(Minecraft mc) {
 		Chest chest = new Chest();
 		for (Slot slot : openMenu.slots) {
-			if (!(slot.container instanceof Inventory) && slot.hasItem()) add(chest.items, slot.getItem());
+			if (!(slot.container instanceof Inventory) && slot.hasItem()) add(chest.items, slot.getItem(), false);
 		}
 
 		long pos = openPos.asLong();
 		BlockState state = mc.level.getBlockState(openPos);
 		if (!state.hasBlockEntity()) return;
+		if (state.getBlock() instanceof EnderChestBlock) {
+			here(mc);
+			worlds.get(world).computeIfAbsent(ENDER, key -> new HashMap<>()).put(0L, chest);
+			save();
+			ChestSearch.changed();
+			return;
+		}
 		Map<Long, Chest> here = here(mc);
 		if (state.getBlock() instanceof ChestBlock && state.getValue(ChestBlock.TYPE) != ChestType.SINGLE) {
 			long second = ChestBlock.getConnectedBlockPos(openPos, state).asLong();
@@ -112,17 +123,18 @@ public class ChestMemory {
 		ChestSearch.changed();
 	}
 
-	private static void add(List<Stored> items, ItemStack stack) {
+	private static void add(List<Stored> items, ItemStack stack, boolean nested) {
 		StringBuilder text = new StringBuilder(stack.getHoverName().getString()).append(' ').append(stack.getItemName().getString());
 		enchantments(text, stack.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY));
 		enchantments(text, stack.getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY));
 		Stored stored = new Stored();
 		stored.text = text.toString().toLowerCase(Locale.ROOT);
+		stored.nested = nested;
 		stored.count = stack.getCount();
 		items.add(stored);
 		// Look inside shulker boxes and other items that hold items.
-		for (ItemStack nested : stack.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY).nonEmptyItems()) {
-			add(items, nested);
+		for (ItemStack inside : stack.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY).nonEmptyItems()) {
+			add(items, inside, true);
 		}
 	}
 
@@ -138,6 +150,19 @@ public class ChestMemory {
 		if (world == null) world = Checklists.worldKey(mc);
 		return worlds.computeIfAbsent(world, key -> new HashMap<>())
 				.computeIfAbsent(mc.level.dimension().identifier().toString(), key -> new HashMap<>());
+	}
+
+	/** What was in the player's ender chest, or null if we haven't seen it. */
+	public static Chest enderChest(Minecraft mc) {
+		here(mc);
+		return worlds.get(world).getOrDefault(ENDER, Map.of()).get(0L);
+	}
+
+	/** Whether an item, or something inside it, matches a search. */
+	public static boolean matches(ItemStack stack, String wanted) {
+		List<Stored> found = new ArrayList<>();
+		add(found, stack, false);
+		return found.stream().anyMatch(stored -> stored.text.contains(wanted));
 	}
 
 	public static int count(Minecraft mc) {

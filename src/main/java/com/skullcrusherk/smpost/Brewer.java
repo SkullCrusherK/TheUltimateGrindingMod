@@ -122,7 +122,7 @@ public class Brewer {
 
 	public static void start(Minecraft mc, String potionName, List<Item> ingredients, int batchCount, int standCount) {
 		if (TradeFinder.isRunning()) {
-			SMPost.say(mc, "Stop the trade finder first.");
+			SMPost.say(mc, "Stop the reroller first.");
 			return;
 		}
 		List<BlockPos> found = standsInReach(mc);

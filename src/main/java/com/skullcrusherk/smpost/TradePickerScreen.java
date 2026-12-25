@@ -17,7 +17,7 @@ public class TradePickerScreen extends MenuScreen {
 	private EditBox search;
 
 	public TradePickerScreen(Screen parent, Villager villager) {
-		super("Choose a trade", Section.VILLAGERS, parent);
+		super("Choose a trade", Section.REROLLING, parent);
 		this.villager = villager;
 		this.job = Job.ofFresh(villager);
 	}

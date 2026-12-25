@@ -4,6 +4,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.Holder;
 import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantment;
 
 import java.util.ArrayList;
@@ -29,6 +30,8 @@ public class VillagerListScreen extends MenuScreen {
 
 	@Override
 	protected void buildRows() {
+		row(new FlatButton(right - 74, top - 26, 74, 18, "Reroll all", () -> RerollScreen.startAll(this)).accent(Section.REROLLING.color)
+				.hint("Get every book you still need, one librarian after another"));
 		int width = (right - left - GAP * 3) / 4;
 		int x = left;
 		for (Goals.Preset preset : Goals.PRESETS) {
@@ -48,7 +51,11 @@ public class VillagerListScreen extends MenuScreen {
 			boolean has = Checklists.has(minecraft, goal);
 			boolean canReroll = goal.startsWith("book:") || Job.byGoal(goal) != null;
 			int buttons = canReroll ? 24 + 52 : 24;
-			row(new FlatButton(cellX, y, cell - buttons, LINE, Goals.label(minecraft, goal), () -> {
+			ItemStack icon = Icons.ofGoal(Checklists.get(minecraft), goal);
+			int iconWidth = IconButton.width(icon) + GAP;
+			row(IconButton.forEntry(cellX, y, LINE, icon, () -> minecraft.setScreen(new IconPickerScreen(this,
+					chosen -> Checklists.get(minecraft).icons.put(goal, chosen)))));
+			row(new FlatButton(cellX + iconWidth, y, cell - buttons - iconWidth, LINE, Goals.label(minecraft, goal), () -> {
 				Checklists.setHas(minecraft, goal, !has);
 				refresh();
 			}).check(has));
@@ -63,7 +70,7 @@ public class VillagerListScreen extends MenuScreen {
 
 	private void reroll(String goal) {
 		if (TradeFinder.isRunning()) {
-			notice("Already searching");
+			notice("Already rerolling");
 			return;
 		}
 		Holder<Enchantment> book = Goals.books(minecraft).get(goal);

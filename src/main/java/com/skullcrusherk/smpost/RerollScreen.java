@@ -1,0 +1,109 @@
+package com.skullcrusherk.smpost;
+
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.world.entity.npc.villager.Villager;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** The auto villager reroller: how it works, and the buttons to start it. */
+public class RerollScreen extends MenuScreen {
+	private static final List<String> STEPS = List.of(
+			"Find a new villager with a job that nobody has traded with.",
+			"Stand close to it and its job block. For librarians, that's a lectern.",
+			"Hold a spare job block in your offhand, and keep an axe and pickaxe in your hotbar.",
+			"Choose what you want. The block gets broken and replaced until the villager has it.",
+			"Trade with the villager once to keep it for good.");
+
+	private final List<FormattedCharSequence> info = new ArrayList<>();
+	private final List<Boolean> bullets = new ArrayList<>();
+	private int actions;
+
+	public RerollScreen() {
+		super("Auto villager reroller", Section.REROLLING, null);
+	}
+
+	@Override
+	protected void build() {
+		info.clear();
+		bullets.clear();
+		for (String step : STEPS) {
+			boolean first = true;
+			for (FormattedCharSequence line : font.split(Component.literal(step), right - left - 22)) {
+				info.add(line);
+				bullets.add(first);
+				first = false;
+			}
+		}
+		actions = top + 20 + info.size() * 10 + 8;
+	}
+
+	@Override
+	protected void buildRows() {
+		int half = (right - left - GAP) / 2;
+		if (TradeFinder.isRunning()) {
+			row(new FlatButton(left, actions, right - left, LINE, "Stop rerolling", () -> {
+				TradeFinder.stop(minecraft, "Rerolling stopped.");
+				refresh();
+			}).accent(section.color));
+		} else {
+			int needed = Goals.neededBooks(minecraft).size();
+			row(new FlatButton(left, actions, half, LINE, needed == 0 ? "No books left to get" : "Get all " + needed + " books I need", () -> startAll(this))
+					.accent(section.color).enabled(needed > 0).hint("Every book on your villager checklist, one librarian after another"));
+			row(new FlatButton(left + half + GAP, actions, half, LINE, "Pick one trade", this::pickOne).hint("Any book, or a trade from another job"));
+		}
+
+		Config config = Config.get();
+		int y = actions + LINE + GAP;
+		row(new FlatButton(left, y, 18, 18, "-", () -> price(-1)));
+		row(new FlatButton(left + 20, y, half - 40, 18, "Pay up to " + config.maxPrice, () -> { }).enabled(false).hint("The most emeralds you'll pay for a book"));
+		row(new FlatButton(left + half - 18, y, 18, 18, "+", () -> price(1)));
+		row(new FlatButton(left + half + GAP, y, half, 18, "Edit checklist", () -> minecraft.setScreen(new VillagerListScreen(this))));
+
+		List<Setting> settings = List.of(
+				new Setting(section, "Duplicate warning", "Asks before getting a book twice", config.duplicateWarning, on -> config.duplicateWarning = on),
+				new Setting(section, "Work while tabbed out", "Rerolls and brewing keep going", config.rerollTabbedOut, on -> config.rerollTabbedOut = on));
+		list(settings, 1, y + 24, bottom, SettingRow.HEIGHT, this::settingRow);
+	}
+
+	private void price(int by) {
+		Config.get().maxPrice = Math.clamp(Config.get().maxPrice + by, 5, 64);
+		Config.save();
+		refresh();
+	}
+
+	private void pickOne() {
+		Villager villager = TradeFinder.target(minecraft, null);
+		if (villager == null) notice("Stand next to a new villager first");
+		else minecraft.setScreen(new TradePickerScreen(this, villager));
+	}
+
+	/** Start on every book the checklist still needs. */
+	static void startAll(MenuScreen from) {
+		if (TradeFinder.isRunning()) {
+			from.notice("Already rerolling");
+		} else if (Goals.neededBooks(from.game()).isEmpty()) {
+			from.notice("No books left to get");
+		} else if (TradeFinder.nextLibrarian(from.game()) == null) {
+			from.notice("Stand next to a new librarian first");
+		} else {
+			from.game().setScreen(null);
+			TradeFinder.startChecklist(from.game());
+		}
+	}
+
+	@Override
+	public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+		super.render(graphics, mouseX, mouseY, delta);
+		graphics.fill(left, top, right, actions - 6, 0xFF26272E);
+		graphics.drawString(font, "How it works", left + 8, top + 5, section.color);
+		int y = top + 17;
+		for (int i = 0; i < info.size(); i++) {
+			if (bullets.get(i)) graphics.fill(left + 8, y + 2, left + 11, y + 5, section.color);
+			graphics.drawString(font, info.get(i), left + 16, y, 0xFFD7D9E2);
+			y += 10;
+		}
+	}
+}

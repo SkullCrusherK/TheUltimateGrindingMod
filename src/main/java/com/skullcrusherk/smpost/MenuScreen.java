@@ -1,5 +1,6 @@
 package com.skullcrusherk.smpost;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -12,15 +13,18 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 /** The window every SMPost menu shares: sections on the left, a title, and a list that scrolls. */
 public abstract class MenuScreen extends Screen {
 	public enum Section {
 		PVP("PvP", 0xFFFF7A45),
 		VILLAGERS("Villagers", 0xFF5CC8FF),
+		REROLLING("Rerolling", 0xFF4FD6B8),
 		CHECKLISTS("Checklists", 0xFFFFD24A),
 		CHESTS("Chests", 0xFFFF9F2E),
 		BREWING("Brewing", 0xFFB98CFF),
@@ -143,6 +147,41 @@ public abstract class MenuScreen extends Screen {
 		}
 	}
 
+	/** A row in a menu. The switch and the button are both optional; the detail shows when you hover. */
+	protected record Setting(Section section, String name, String about, Boolean on, Consumer<Boolean> set, String button, Runnable open, String detail, ItemStack icon) {
+		Setting(Section section, String name, String about, Boolean on, Consumer<Boolean> set, String button, Runnable open) {
+			this(section, name, about, on, set, button, open, null, ItemStack.EMPTY);
+		}
+
+		Setting(Section section, String name, String about, Boolean on, Consumer<Boolean> set) {
+			this(section, name, about, on, set, null, null);
+		}
+
+		Setting detail(String text) {
+			return new Setting(section, name, about, on, set, button, open, text, icon);
+		}
+
+		Setting icon(ItemStack stack) {
+			return new Setting(section, name, about, on, set, button, open, detail, stack);
+		}
+	}
+
+	protected void settingRow(Setting setting, int x, int y, int cell) {
+		int rowWidth = setting.button == null ? cell : cell - 52;
+		row(new SettingRow(x, y, rowWidth, setting.name, setting.about, setting.detail, setting.icon, setting.on, () -> {
+			setting.set.accept(!setting.on);
+			Config.save();
+			refresh();
+		}));
+		if (setting.button != null) {
+			row(new FlatButton(x + cell - 50, y, 50, SettingRow.HEIGHT, setting.button, setting.open).accent(setting.section.color));
+		}
+	}
+
+	Minecraft game() {
+		return minecraft;
+	}
+
 	protected void scrollToTop() {
 		scroll = 0;
 	}
@@ -191,7 +230,11 @@ public abstract class MenuScreen extends Screen {
 	}
 
 	protected void open(Section next) {
-		minecraft.setScreen(next == Section.BREWING ? new BrewScreen() : new SettingsScreen(next));
+		minecraft.setScreen(switch (next) {
+			case BREWING -> new BrewScreen();
+			case REROLLING -> new RerollScreen();
+			default -> new SettingsScreen(next);
+		});
 	}
 
 	@Override

@@ -2,6 +2,7 @@ package com.skullcrusherk.smpost;
 
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.world.item.ItemStack;
 
 /** One of the player's own checklists. */
 public class CustomListScreen extends MenuScreen {
@@ -21,7 +22,7 @@ public class CustomListScreen extends MenuScreen {
 	@Override
 	protected void build() {
 		String typed = box == null ? "" : box.getValue();
-		box = textBox(left, top, right - left - 54, "Add a farm or build");
+		box = textBox(left + 56, top, right - left - 110, "Add a farm or build");
 		box.setValue(typed);
 		addRenderableWidget(new FlatButton(right - 50, top, 50, 18, "Add", this::submit).accent(section.color));
 		addRenderableWidget(new FlatButton(right - 50, top - 26, 50, 18, "Delete", () -> confirm("Delete \"" + list.name + "\"?", "You can't undo this.", () -> {
@@ -45,12 +46,18 @@ public class CustomListScreen extends MenuScreen {
 
 	@Override
 	protected void buildRows() {
+		ItemStack listIcon = Icons.of(list.icon, list.name);
+		row(new IconButton(left, top, 52, 18, listIcon, listIcon.isEmpty() ? "Add an icon to this checklist" : "Change this checklist's icon",
+				() -> minecraft.setScreen(new IconPickerScreen(this, icon -> list.icon = icon))));
 		row(new FlatButton(right - 124, top - 26, 70, 18, list.view.label, () -> {
 			list.view = list.view.next();
 			changed();
 		}).hint("On screen: what's left, or the full list"));
 		list(list.items, 1, top + 24, bottom, LINE, (item, x, y, cell) -> {
-			row(new FlatButton(x, y, cell - 24, LINE, item.text, () -> {
+			ItemStack icon = Icons.of(item.icon, item.text);
+			int iconWidth = IconButton.width(icon) + GAP;
+			row(IconButton.forEntry(x, y, LINE, icon, () -> minecraft.setScreen(new IconPickerScreen(this, chosen -> item.icon = chosen))));
+			row(new FlatButton(x + iconWidth, y, cell - 24 - iconWidth, LINE, item.text, () -> {
 				item.done = !item.done;
 				changed();
 			}).check(item.done));

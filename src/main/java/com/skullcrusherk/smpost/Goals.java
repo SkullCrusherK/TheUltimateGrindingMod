@@ -88,6 +88,16 @@ public class Goals {
 		return goal.startsWith("note:");
 	}
 
+	/** Books on the checklist we don't have yet, by goal id. */
+	public static Map<String, Holder<Enchantment>> neededBooks(Minecraft mc) {
+		Map<String, Holder<Enchantment>> needed = new LinkedHashMap<>();
+		for (String goal : Checklists.get(mc).goals) {
+			Holder<Enchantment> book = books(mc).get(goal);
+			if (book != null && !Checklists.has(mc, goal)) needed.put(goal, book);
+		}
+		return needed;
+	}
+
 	public static String label(Minecraft mc, String goal) {
 		if (isNote(goal)) return goal.substring(5);
 		Holder<Enchantment> enchantment = books(mc).get(goal);

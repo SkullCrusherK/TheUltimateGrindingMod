@@ -14,24 +14,32 @@ Points you to your next SMP goal. A client-side Fabric mod for Minecraft 1.21.11
 
 ## PvP
 
-- **Mining colors:** blocks fade from green to red as anyone breaks them. Walls still hide them.
+- **Mining colors:** blocks fade from green to red as anyone breaks them. Useful in mole PvP to know when cobwebs are
+  about to break. Walls still hide them.
 - **Clear nether, water, lava and powder snow:** turns off the fog in each one. Blindness and darkness still work.
 
 ## Villagers
 
-- **Trade finder:** breaks and replaces a villager's job block until the trade you chose shows up. Use a new
-  villager nobody has traded with, stand close, and keep a spare job block in your offhand. Blast furnaces,
-  smokers, brewing stands, grindstones and stonecutters need a pickaxe in your hotbar. Trade once to lock it in.
-  Fishermen and leatherworkers can't be rerolled.
 - **Restock highlights:** open a villager once to track it. Red is sold out, green is ready, and yellow may have
   restocked while you were too far away to hear it (about 16 blocks).
 - **Cure timer:** shows the possible range, because the server keeps the exact time secret.
 
+## Rerolling
+
+The auto villager reroller breaks and replaces a villager's job block until it has what you want.
+
+- Use a new villager nobody has traded with, and stand close to it and its job block.
+- Keep a spare job block in your offhand, and an axe and pickaxe in your hotbar.
+- **Get all books I need** goes through your villager checklist, one librarian after another, for every new librarian
+  in reach. It leaves villagers you already have alone.
+- Whatever it gets is checked off. Trade once with the villager to keep it.
+- Fishermen and leatherworkers can't be rerolled.
+
 ## Checklists
 
-- **Villager checklist:** start from Barebones or Maxed, then add or remove anything. Reroll starts the trade
-  finder on the new villager next to you. If a villager dies, click it in the list to uncheck it.
+- **Villager checklist:** start from Barebones or Maxed, then add or remove anything. If a villager dies, click it in the list to uncheck it.
 - **Your own checklists** for farms, builds or anything else.
+- **Icons:** pick any block or item for a list or an entry. Names like "slime farm" or "bamboo" get one by themselves.
 
 Every world and server keeps its own checklists.
 
@@ -39,6 +47,7 @@ Every world and server keeps its own checklists.
 
 SMPost remembers what was in every chest, barrel, shulker box, hopper and dispenser you open, then lights up the
 ones with your item within 64 blocks. If someone else moves things, it won't know until you open that chest again.
+It also says when the item is in your ender chest, and outlines ender chests and matching items in your inventory.
 
 ## Auto brewer
 

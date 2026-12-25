@@ -8,26 +8,34 @@ import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.input.InputWithModifiers;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
 
 /** A setting: its name, what it does, and an on/off switch. Clicking anywhere on it flips the switch. */
 public class SettingRow extends AbstractButton {
 	public static final int HEIGHT = 30;
 
 	private final String about;
+	private final ItemStack icon;
 	/** Null for a row with no switch. */
 	private final Boolean on;
 	private final Runnable flip;
 
-	public SettingRow(int x, int y, int width, String name, String about, Boolean on, Runnable flip) {
+	public SettingRow(int x, int y, int width, String name, String about, String detail, ItemStack icon, Boolean on, Runnable flip) {
 		super(x, y, width, HEIGHT, Component.literal(name));
 		this.about = about;
+		this.icon = icon;
 		this.on = on;
 		this.flip = flip;
-		if (Minecraft.getInstance().font.width(about) > textSpace()) setTooltip(Tooltip.create(Component.literal(about)));
+		if (detail != null) setTooltip(Tooltip.create(Component.literal(detail)));
+		else if (Minecraft.getInstance().font.width(about) > textSpace()) setTooltip(Tooltip.create(Component.literal(about)));
 	}
 
 	private int textSpace() {
-		return width - (on == null ? 14 : 48);
+		return width - (on == null ? 14 : 48) - indent();
+	}
+
+	private int indent() {
+		return icon.isEmpty() ? 0 : 20;
 	}
 
 	@Override
@@ -36,8 +44,10 @@ public class SettingRow extends AbstractButton {
 		int x = getX();
 		int y = getY();
 		graphics.fill(x, y, x + width, y + height, on != null && isHoveredOrFocused() ? 0xFF31333C : 0xFF26272E);
-		graphics.drawString(font, FlatButton.fit(font, getMessage().getString(), textSpace()), x + 8, y + 5, 0xFFECECF1);
-		graphics.drawString(font, FlatButton.fit(font, about, textSpace()), x + 8, y + 17, 0xFFA9ABB7, false);
+		if (!icon.isEmpty()) graphics.renderItem(icon, x + 7, y + 7);
+		int textX = x + 8 + indent();
+		graphics.drawString(font, FlatButton.fit(font, getMessage().getString(), textSpace()), textX, y + 5, 0xFFECECF1);
+		graphics.drawString(font, FlatButton.fit(font, about, textSpace()), textX, y + 17, 0xFFA9ABB7, false);
 		if (on == null) return;
 
 		int track = x + width - 34;

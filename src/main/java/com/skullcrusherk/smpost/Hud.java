@@ -3,6 +3,7 @@ package com.skullcrusherk.smpost;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -15,6 +16,7 @@ import java.util.Map;
 public class Hud {
 	private static final int LINE = 11;
 	private static final int PAD = 3;
+	private static final int ICON = 11;
 	private static final int STACK_GAP = 4;
 	private static final int WHITE = 0xFFFFFFFF;
 	private static final int GREEN = 0xFF55FF55;
@@ -31,15 +33,26 @@ public class Hud {
 
 	private record Part(String text, int color) { }
 
-	private record Line(List<Part> parts) {
+	private record Line(ItemStack icon, List<Part> parts) {
+		Line(List<Part> parts) {
+			this(ItemStack.EMPTY, parts);
+		}
+
 		static Line of(String text, int color) {
 			return new Line(List.of(new Part(text, color)));
 		}
 
+		static Line of(ItemStack icon, String text, int color) {
+			return new Line(icon, List.of(new Part(text, color)));
+		}
+
 		int width(Minecraft mc) {
-			return parts.stream().mapToInt(part -> mc.font.width(part.text)).sum();
+			return parts.stream().mapToInt(part -> mc.font.width(part.text)).sum() + (icon.isEmpty() ? 0 : ICON);
 		}
 	}
+
+	/** One entry on a checklist. */
+	private record Entry(ItemStack icon, String text, boolean done) { }
 
 	/** One movable piece. */
 	public record Element(String id, String name, List<Line> lines) {
@@ -82,6 +95,14 @@ public class Hud {
 		int y = PAD - 1;
 		for (Line line : element.lines) {
 			int x = PAD;
+			if (!line.icon.isEmpty()) {
+				graphics.pose().pushMatrix();
+				graphics.pose().translate(x - 1, y - 1);
+				graphics.pose().scale(0.625F, 0.625F);
+				graphics.renderItem(line.icon, 0, 0);
+				graphics.pose().popMatrix();
+				x += ICON;
+			}
 			for (Part part : line.parts) {
 				graphics.drawString(mc.font, part.text, x, y, part.color);
 				x += mc.font.width(part.text);
@@ -131,8 +152,8 @@ public class Hud {
 	private static List<Element> elements(Minecraft mc, boolean examples) {
 		Config config = Config.get();
 		List<Element> all = new ArrayList<>();
-		if (TradeFinder.isRunning()) add(all, "finder", "Trade finder", TradeFinder.status(), 0xFF5CC8FF);
-		else if (examples) add(all, "finder", "Trade finder", "Finding Mending | rolls: 12", 0xFF5CC8FF);
+		if (TradeFinder.isRunning()) add(all, "finder", "Rerolling", TradeFinder.status(), 0xFF5CC8FF);
+		else if (examples) add(all, "finder", "Rerolling", "Rerolling for Mending: 12 tries", 0xFF5CC8FF);
 
 		if (Brewer.isRunning()) add(all, "brewer", "Auto brewer", Brewer.status(), 0xFFC79BFF);
 		else if (examples) add(all, "brewer", "Auto brewer", "Brewing Swiftness: 3/9, about 0:42 left", 0xFFC79BFF);
@@ -155,13 +176,16 @@ public class Hud {
 
 		Checklists.World world = Checklists.get(mc);
 		if (config.villagerShown && !world.goals.isEmpty()) {
-			List<Checklists.Item> items = Goals.sorted(world.goals).stream().map(goal -> item(Goals.label(mc, goal), Checklists.has(mc, goal))).toList();
-			all.add(checklist("villagers", "Villagers", config.villagerView, 0xFF5CC8FF, items));
+			List<Entry> items = Goals.sorted(world.goals).stream().map(goal -> new Entry(Icons.ofGoal(world, goal), Goals.label(mc, goal), Checklists.has(mc, goal))).toList();
+			all.add(checklist("villagers", "Villagers", ItemStack.EMPTY, config.villagerView, 0xFF5CC8FF, items));
 		} else if (config.villagerShown && examples) {
-			all.add(checklist("villagers", "Villagers", Checklists.View.ALL, 0xFF5CC8FF, List.of(item("Fletcher", true), item("Mending", false))));
+			all.add(checklist("villagers", "Villagers", ItemStack.EMPTY, Checklists.View.ALL, 0xFF5CC8FF,
+					List.of(new Entry(ItemStack.EMPTY, "Fletcher", true), new Entry(ItemStack.EMPTY, "Mending", false))));
 		}
 		for (Checklists.CustomList list : world.lists) {
-			if (list.shown) all.add(checklist("list:" + list.name, list.name, list.view, 0xFFFFD24A, list.items));
+			if (!list.shown) continue;
+			List<Entry> items = list.items.stream().map(item -> new Entry(Icons.of(item.icon, item.text), item.text, item.done)).toList();
+			all.add(checklist("list:" + list.name, list.name, Icons.of(list.icon, list.name), list.view, 0xFFFFD24A, items));
 		}
 		return all;
 	}
@@ -170,21 +194,14 @@ public class Hud {
 		all.add(new Element(id, name, List.of(Line.of(text, color))));
 	}
 
-	private static Checklists.Item item(String text, boolean done) {
-		Checklists.Item item = new Checklists.Item();
-		item.text = text;
-		item.done = done;
-		return item;
-	}
-
-	private static Element checklist(String id, String name, Checklists.View view, int color, List<Checklists.Item> items) {
+	private static Element checklist(String id, String name, ItemStack icon, Checklists.View view, int color, List<Entry> items) {
 		long done = items.stream().filter(item -> item.done).count();
 		List<Line> lines = new ArrayList<>();
-		lines.add(Line.of(name + " " + done + "/" + items.size(), color));
+		lines.add(Line.of(icon, name + " " + done + "/" + items.size(), color));
 		if (view == Checklists.View.LEFT && done == items.size() && !items.isEmpty()) lines.add(Line.of("\u2714 All done!", GREEN));
-		for (Checklists.Item item : items) {
+		for (Entry item : items) {
 			if (item.done && view == Checklists.View.LEFT) continue;
-			lines.add(Line.of((item.done ? "\u2714 " : "- ") + item.text, item.done ? GREEN : WHITE));
+			lines.add(Line.of(item.icon, (item.done ? "\u2714 " : "- ") + item.text, item.done ? GREEN : WHITE));
 		}
 		return new Element(id, name, lines);
 	}

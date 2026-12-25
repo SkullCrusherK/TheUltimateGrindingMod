@@ -1,10 +1,12 @@
 package com.skullcrusherk.smpost;
 
+import com.skullcrusherk.smpost.mixin.AbstractContainerScreenAccessor;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -16,6 +18,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gizmos.GizmoStyle;
 import net.minecraft.gizmos.Gizmos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.AABB;
 import org.lwjgl.glfw.GLFW;
 
@@ -33,6 +37,10 @@ public class ChestSearch {
 	private static List<AABB> found = new ArrayList<>();
 	private static int items;
 	private static boolean dirty;
+
+	private enum Ender { NO, LOOSE, IN_SHULKER }
+
+	private static Ender ender = Ender.NO;
 
 	public static boolean isActive() {
 		return Config.get().chestSearch && !query.isBlank();
@@ -53,8 +61,14 @@ public class ChestSearch {
 
 	/** Like "3 chests, 128 items". */
 	public static String result() {
-		if (found.isEmpty()) return "Not in any chest you've opened nearby";
-		return found.size() + (found.size() == 1 ? " chest, " : " chests, ") + items + (items == 1 ? " item" : " items");
+		String enderText = switch (ender) {
+			case NO -> "";
+			case LOOSE -> "In your ender chest";
+			case IN_SHULKER -> "In a shulker box in your ender chest";
+		};
+		if (found.isEmpty()) return ender == Ender.NO ? "Not in any chest you've opened nearby" : enderText;
+		if (ender != Ender.NO) enderText = ". Also " + enderText.substring(0, 1).toLowerCase(Locale.ROOT) + enderText.substring(1);
+		return found.size() + (found.size() == 1 ? " chest, " : " chests, ") + items + (items == 1 ? " item" : " items") + enderText;
 	}
 
 	public static String status() {
@@ -64,6 +78,7 @@ public class ChestSearch {
 	public static void tick(Minecraft mc) {
 		if (!isActive()) {
 			found = new ArrayList<>();
+			ender = Ender.NO;
 			return;
 		}
 		if (!dirty && mc.level.getGameTime() % 10 != 0) return;
@@ -92,10 +107,43 @@ public class ChestSearch {
 			boxes.add(box);
 		}
 		found = boxes;
+		ender = findEnder(mc, wanted);
 		items = total;
 		if (!gone.isEmpty()) {
 			gone.forEach(chests::remove);
 			ChestMemory.save();
+		}
+	}
+
+	private static Ender findEnder(Minecraft mc, String wanted) {
+		ChestMemory.Chest chest = ChestMemory.enderChest(mc);
+		Ender result = Ender.NO;
+		if (chest == null) return result;
+		for (ChestMemory.Stored stored : chest.items) {
+			if (!stored.text.contains(wanted)) continue;
+			if (!stored.nested) return Ender.LOOSE;
+			result = Ender.IN_SHULKER;
+		}
+		return result;
+	}
+
+	/** Outline matching slots, shulker boxes with a match inside, and ender chests when the item is in yours. */
+	private static void outlineSlots(GuiGraphics graphics, AbstractContainerScreen<?> screen) {
+		String wanted = query.toLowerCase(Locale.ROOT).trim();
+		int left = ((AbstractContainerScreenAccessor) screen).smpost$left();
+		int top = ((AbstractContainerScreenAccessor) screen).smpost$top();
+		for (Slot slot : screen.getMenu().slots) {
+			if (!slot.hasItem() || !slot.isActive()) continue;
+			boolean enderChest = ender != Ender.NO && slot.getItem().is(Items.ENDER_CHEST);
+			if (!enderChest && !ChestMemory.matches(slot.getItem(), wanted)) continue;
+			int color = enderChest ? 0xFFC86BFF : 0xFF000000 | COLOR;
+			int x = left + slot.x - 1;
+			int y = top + slot.y - 1;
+			graphics.fill(x, y, x + 18, y + 1, color);
+			graphics.fill(x, y + 17, x + 18, y + 18, color);
+			graphics.fill(x, y, x + 1, y + 18, color);
+			graphics.fill(x + 17, y, x + 18, y + 18, color);
+			graphics.fill(x + 1, y + 1, x + 17, y + 17, color & 0x00FFFFFF | 0x40000000);
 		}
 	}
 
@@ -126,7 +174,12 @@ public class ChestSearch {
 			if (box.isFocused() && !box.isMouseOver(event.x(), event.y())) current.setFocused(null);
 		});
 		ScreenEvents.afterRender(screen).register((current, graphics, mouseX, mouseY, delta) -> {
-			if (isActive()) graphics.drawString(mc.font, result(), box.getX() + box.getWidth() + 6, box.getY() + 5, 0xFF000000 | COLOR);
+			if (!isActive()) return;
+			outlineSlots(graphics, (AbstractContainerScreen<?>) current);
+			String text = result();
+			int textWidth = mc.font.width(text);
+			graphics.fill(width / 2 - textWidth / 2 - 4, box.getY() - 14, width / 2 + textWidth / 2 + 4, box.getY() - 2, 0xC0101115);
+			graphics.drawString(mc.font, text, width / 2 - textWidth / 2, box.getY() - 12, 0xFF000000 | COLOR);
 		});
 	}
 

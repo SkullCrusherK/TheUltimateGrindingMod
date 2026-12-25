@@ -10,6 +10,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.protocol.game.ClientboundMerchantOffersPacket;
 import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
@@ -26,6 +27,10 @@ import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.lwjgl.glfw.GLFW;
 
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 import java.util.function.Predicate;
 
 /**
@@ -52,6 +57,12 @@ public class TradeFinder {
 	private static Predicate<MerchantOffer> wanted;
 	private static String wantedName;
 
+	/** Getting every book the checklist needs, one librarian after another. */
+	private static boolean everything;
+	private static int got;
+	private static final Set<UUID> FINISHED = new HashSet<>();
+	private static final Set<BlockPos> KEPT_STATIONS = new HashSet<>();
+
 	public static boolean isRunning() {
 		return step != Step.IDLE;
 	}
@@ -62,7 +73,7 @@ public class TradeFinder {
 	}
 
 	public static String status() {
-		return "Finding " + wantedName + " | rolls: " + rolls;
+		return "Rerolling for " + wantedName + ": " + rolls + (rolls == 1 ? " try" : " tries") + (everything ? ", got " + got : "");
 	}
 
 	/** The villager to use for a job: the one we're looking at, or else the nearest one in reach. Null if none. */
@@ -88,6 +99,85 @@ public class TradeFinder {
 		return fresh != null && (wantedJob == null || fresh == wantedJob);
 	}
 
+	/** The nearest new librarian we can work on for the checklist. Null if none. */
+	public static Villager nextLibrarian(Minecraft mc) {
+		Villager best = null;
+		double bestDistance = VILLAGER_REACH;
+		for (Entity entity : mc.level.entitiesForRendering()) {
+			if (!(entity instanceof Villager candidate) || !fits(candidate, Job.LIBRARIAN)) continue;
+			if (FINISHED.contains(candidate.getUUID()) || Checklists.isKeeper(mc, candidate)) continue;
+			double d = distance(mc.player, candidate.getEyePosition());
+			if (d < bestDistance) {
+				bestDistance = d;
+				best = candidate;
+			}
+		}
+		return best;
+	}
+
+	/** Reroll for every book the checklist still needs. */
+	public static void startChecklist(Minecraft mc) {
+		if (Brewer.isRunning()) {
+			SMPost.say(mc, "Stop the brewer first.");
+			return;
+		}
+		everything = true;
+		got = 0;
+		rolls = 0;
+		job = Job.LIBRARIAN;
+		startHealth = mc.player.getHealth();
+		SMPost.say(mc, "Rerolling! Press " + SMPost.pickKeyName() + " to stop.");
+		nextVillager(mc);
+	}
+
+	/** Move on to another librarian, or finish if there's nothing left to do here. */
+	private static void nextVillager(Minecraft mc) {
+		int left = Goals.neededBooks(mc).size();
+		if (left == 0) {
+			stop(mc, "You have every book on your checklist! Trade once with each villager to keep them.");
+			return;
+		}
+		while ((villager = nextLibrarian(mc)) != null) {
+			station = findStation(mc);
+			if (station != null) {
+				wantedName = left + (left == 1 ? " book" : " books");
+				tries = 0;
+				RestockTracker.forget(villager.getUUID());
+				Checklists.forget(mc, villager);
+				go(Step.CHECK);
+				return;
+			}
+			FINISHED.add(villager.getUUID());
+		}
+		stop(mc, got == 0 ? "No new librarian with its own lectern in reach."
+				: "Got " + got + (got == 1 ? " book, " : " books, ") + left + " to go. Trade once with each to keep them, then stand by your next new librarian.");
+	}
+
+	/** What to do with a librarian's trades when we're after the whole checklist. */
+	private static void checkForChecklist(Minecraft mc, ClientboundMerchantOffersPacket packet) {
+		for (Map.Entry<String, Holder<Enchantment>> book : Goals.neededBooks(mc).entrySet()) {
+			for (MerchantOffer offer : packet.getOffers()) {
+				int price = offer.getCostA().getCount();
+				if (price > Config.get().maxPrice || !sellsBook(offer, book.getValue().getRegisteredName(), book.getValue().value().getMaxLevel())) continue;
+				got++;
+				FINISHED.add(villager.getUUID());
+				KEPT_STATIONS.add(station);
+				Checklists.record(mc, villager, packet.getOffers());
+				mc.player.playSound(SoundEvents.PLAYER_LEVELUP, 1.0F, 1.0F);
+				SMPost.say(mc, "Got " + Goals.label(mc, book.getKey()) + " for " + price + " emeralds.");
+				nextVillager(mc);
+				return;
+			}
+		}
+		if (packet.getVillagerXp() > 0 || packet.getVillagerLevel() > 1) {
+			// Its trades are locked, so there's nothing to reroll.
+			FINISHED.add(villager.getUUID());
+			nextVillager(mc);
+			return;
+		}
+		go(Step.BREAK);
+	}
+
 	public static void startBook(Minecraft mc, Villager target, Holder<Enchantment> enchantment, int level, int maxPrice, String name) {
 		String id = enchantment.getRegisteredName();
 		start(mc, target, Job.LIBRARIAN, name, offer -> offer.getCostA().getCount() <= maxPrice && sellsBook(offer, id, level));
@@ -102,6 +192,7 @@ public class TradeFinder {
 			SMPost.say(mc, "Stop the brewer first.");
 			return;
 		}
+		everything = false;
 		villager = target;
 		job = targetJob;
 		wanted = match;
@@ -117,7 +208,7 @@ public class TradeFinder {
 		startHealth = mc.player.getHealth();
 		RestockTracker.forget(villager.getUUID());
 		Checklists.forget(mc, villager);
-		SMPost.say(mc, "Looking for: " + name + ". Stay still; press " + SMPost.pickKeyName() + " to stop.");
+		SMPost.say(mc, "Rerolling! Press " + SMPost.pickKeyName() + " to stop.");
 		go(Step.CHECK);
 	}
 
@@ -134,6 +225,9 @@ public class TradeFinder {
 		step = Step.IDLE;
 		villager = null;
 		openContainerId = -1;
+		everything = false;
+		FINISHED.clear();
+		KEPT_STATIONS.clear();
 	}
 
 	private static void go(Step next) {
@@ -262,11 +356,16 @@ public class TradeFinder {
 
 		tries = 0;
 		rolls++;
+		if (everything) {
+			checkForChecklist(mc, packet);
+			return;
+		}
 		for (MerchantOffer offer : packet.getOffers()) {
 			if (!wanted.test(offer)) continue;
 			mc.player.playSound(SoundEvents.PLAYER_LEVELUP, 1.0F, 1.0F);
-			stop(mc, "Got it after " + rolls + " roll(s): " + wantedName + (job == Job.LIBRARIAN ? " for " + offer.getCostA().getCount() + " emeralds" : "")
-					+ ". Trade once to lock it in.");
+			Checklists.record(mc, villager, packet.getOffers());
+			stop(mc, "Got it after " + rolls + (rolls == 1 ? " try: " : " tries: ") + wantedName + (job == Job.LIBRARIAN ? " for " + offer.getCostA().getCount() + " emeralds" : "")
+					+ ". Trade once to keep it.");
 			return;
 		}
 		if (packet.getVillagerXp() > 0 || packet.getVillagerLevel() > 1) {
@@ -291,6 +390,7 @@ public class TradeFinder {
 		for (BlockPos pos : BlockPos.betweenClosed(center.offset(-4, -3, -4), center.offset(4, 3, 4))) {
 			if (!mc.level.getBlockState(pos).is(job.block)) continue;
 			if (distance(mc.player, Vec3.atCenterOf(pos)) > REACH) continue;
+			if (KEPT_STATIONS.contains(pos) || belongsToKeeper(mc, pos)) continue;
 			double d = pos.distSqr(center);
 			if (d < bestDistance) {
 				bestDistance = d;
@@ -298,6 +398,16 @@ public class TradeFinder {
 			}
 		}
 		return best;
+	}
+
+	/** Whether this block is closer to a villager we want to keep. Breaking it could reset that villager's trades. */
+	private static boolean belongsToKeeper(Minecraft mc, BlockPos pos) {
+		double ours = pos.distToCenterSqr(villager.position());
+		for (Entity entity : mc.level.entitiesForRendering()) {
+			if (entity instanceof Villager other && other != villager && hasJob(other, job.profession)
+					&& Checklists.isKeeper(mc, other) && pos.distToCenterSqr(other.position()) < ours) return true;
+		}
+		return false;
 	}
 
 	/** Pick the fastest hotbar tool. False if this block needs a tool we don't have. */
@@ -325,8 +435,12 @@ public class TradeFinder {
 		return -1;
 	}
 
-	private static boolean hasJob(net.minecraft.resources.ResourceKey<VillagerProfession> job) {
-		return villager.getVillagerData().profession().is(job);
+	private static boolean hasJob(ResourceKey<VillagerProfession> profession) {
+		return hasJob(villager, profession);
+	}
+
+	private static boolean hasJob(Villager who, ResourceKey<VillagerProfession> profession) {
+		return who.getVillagerData().profession().is(profession);
 	}
 
 	private static double distance(LocalPlayer player, Vec3 target) {

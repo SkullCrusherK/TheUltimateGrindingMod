@@ -47,11 +47,14 @@ public class Checklists {
 
 	public static class Item {
 		public String text = "";
+		/** An item id, "none", or null to choose one from the name. */
+		public String icon;
 		public boolean done;
 	}
 
 	public static class CustomList {
 		public String name = "";
+		public String icon;
 		/** Whether it's on screen while playing. */
 		public boolean shown = true;
 		public View view = View.LEFT;
@@ -70,6 +73,8 @@ public class Checklists {
 		/** Goals we've seen a villager for, and which villagers. */
 		public Map<String, Set<String>> villagers = new LinkedHashMap<>();
 		public List<CustomList> lists = new ArrayList<>();
+		/** Icons the player chose for goals. */
+		public Map<String, String> icons = new LinkedHashMap<>();
 	}
 
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -114,8 +119,18 @@ public class Checklists {
 
 	/** Called while a villager's trades are open: checks off what it sells. */
 	public static void onTrades(Minecraft mc, Villager villager, MerchantOffers offers) {
-		if (!Config.get().autoCheck || offers == null || offers.isEmpty()) return;
+		if (Config.get().autoCheck && offers != null && !offers.isEmpty()) record(mc, villager, offers);
+	}
 
+	/** Whether this villager already covers something on the checklist, so it shouldn't be rerolled. */
+	public static boolean isKeeper(Minecraft mc, Villager villager) {
+		World world = get(mc);
+		String id = villager.getStringUUID();
+		return world.villagers.entrySet().stream().anyMatch(entry -> entry.getValue().contains(id) && world.goals.contains(entry.getKey()));
+	}
+
+	/** Check off everything this villager sells. */
+	public static void record(Minecraft mc, Villager villager, MerchantOffers offers) {
 		Set<String> sells = new HashSet<>();
 		Holder<VillagerProfession> job = villager.getVillagerData().profession();
 		if (!job.is(VillagerProfession.LIBRARIAN)) sells.add("job:" + job.getRegisteredName());
