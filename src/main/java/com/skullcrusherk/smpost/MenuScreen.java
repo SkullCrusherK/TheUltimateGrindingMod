@@ -1,10 +1,13 @@
 package com.skullcrusherk.smpost;
 
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.InputWithModifiers;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
@@ -12,75 +15,83 @@ import net.minecraft.resources.Identifier;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Consumer;
 
-/** The frame every SMPost menu shares: logo, sign tabs, a panel, and a list that can turn pages. */
+/** The window every SMPost menu shares: sections on the left, a title, and a list that scrolls. */
 public abstract class MenuScreen extends Screen {
-	public enum Tab {
-		PVP(0xFFFF7A45, 0xFFB5532C, 0xFF7E3B21),
-		GRINDING(0xFF5CC8FF, 0xFF3682AB, 0xFF275C79),
-		MISC(0xFFFFD24A, 0xFFA8872A, 0xFF75601F);
+	public enum Section {
+		PVP("PvP", 0xFFFF7A45),
+		VILLAGERS("Villagers", 0xFF5CC8FF),
+		CHECKLISTS("Checklists", 0xFFFFD24A),
+		CHESTS("Chests", 0xFFFF9F2E),
+		GENERAL("General", 0xFF8FD14F);
 
+		final String label;
 		final int color;
-		final int hover;
-		final int dim;
 
-		Tab(int color, int hover, int dim) {
+		Section(String label, int color) {
+			this.label = label;
 			this.color = color;
-			this.hover = hover;
-			this.dim = dim;
-		}
-
-		Screen open() {
-			return switch (this) {
-				case PVP -> new PvpScreen();
-				case GRINDING -> new GrindingScreen();
-				case MISC -> new MiscScreen();
-			};
 		}
 	}
 
 	protected static final int GAP = 4;
-	protected static final int ROW = 20 + GAP;
+	protected static final int LINE = 20;
 	private static final Identifier LOGO = Identifier.fromNamespaceAndPath("smpost", "logo.png");
 
-	protected final Tab tab;
+	protected Section section;
 	private final Screen parent;
 	private final List<AbstractWidget> rows = new ArrayList<>();
-	private int page;
-	private int pages = 1;
 
-	/** The area inside the panel. */
+	/** The area for content, right of the sections and under the title. */
 	protected int left;
 	protected int right;
 	protected int top;
 	protected int bottom;
+	private int panelX;
+	private int panelY;
+	private int sideWidth;
 
-	protected MenuScreen(String title, Tab tab, Screen parent) {
+	private int scroll;
+	private int scrollMax;
+	private int scrollFrom;
+	private int scrollTo;
+
+	private String notice = "";
+	private long noticeUntil;
+
+	protected MenuScreen(String title, Section section, Screen parent) {
 		super(Component.literal(title));
-		this.tab = tab;
+		this.section = section;
 		this.parent = parent;
 	}
 
 	/** Add everything that stays put. */
-	protected abstract void build();
+	protected void build() { }
 
 	/** Add the widgets that change when something is clicked. */
 	protected abstract void buildRows();
 
+	protected String heading() {
+		return title.getString();
+	}
+
 	@Override
 	protected void init() {
-		int panelWidth = Math.min(width - 12, 380);
-		int panelHeight = Math.min(height - 12, 240);
-		left = (width - panelWidth) / 2 + 8;
-		right = left + panelWidth - 16;
-		int panelTop = (height - panelHeight) / 2;
-		top = panelTop + 38;
-		bottom = panelTop + panelHeight - 8;
+		int panelWidth = Math.min(width - 12, 440);
+		int panelHeight = Math.min(height - 12, 290);
+		panelX = (width - panelWidth) / 2;
+		panelY = (height - panelHeight) / 2;
+		sideWidth = panelWidth < 360 ? 82 : 100;
+		left = panelX + sideWidth + 10;
+		right = panelX + panelWidth - 10;
+		top = panelY + 34;
+		bottom = panelY + panelHeight - 10;
 
-		int tabWidth = Math.min(92, (right - left - 32) / 3);
-		for (Tab each : Tab.values()) {
-			addRenderableWidget(new SignTab(left + 32 + each.ordinal() * tabWidth, panelTop + 10, tabWidth - 2, each, each == tab));
+		for (Section each : Section.values()) {
+			addRenderableWidget(new SectionButton(panelX + 4, panelY + 36 + each.ordinal() * 22, sideWidth - 8, each));
+		}
+		if (parent != null) {
+			addRenderableWidget(new FlatButton(left, panelY + 8, 18, 18, "<", this::onClose).hint("Back"));
 		}
 		build();
 		rows.clear();
@@ -91,7 +102,7 @@ public abstract class MenuScreen extends Screen {
 	protected void refresh() {
 		rows.forEach(this::removeWidget);
 		rows.clear();
-		pages = 1;
+		scrollMax = 0;
 		buildRows();
 	}
 
@@ -105,63 +116,41 @@ public abstract class MenuScreen extends Screen {
 		void place(T item, int x, int y, int width);
 	}
 
-	/** Lay items out in columns between two heights, one page at a time. */
-	protected <T> void list(List<T> items, int maxColumns, int from, int to, Cell<T> cell) {
-		int columns = Math.max(1, Math.min(maxColumns, (right - left + GAP) / (112 + GAP)));
-		int perPage = Math.max(1, (to - from + GAP) / ROW) * columns;
-		pages = Math.max(1, (items.size() + perPage - 1) / perPage);
-		page = Math.clamp(page, 0, pages - 1);
-		int cellWidth = (right - left - GAP * (columns - 1)) / columns;
-		for (int i = page * perPage; i < Math.min(items.size(), (page + 1) * perPage); i++) {
-			int spot = i - page * perPage;
-			cell.place(items.get(i), left + spot % columns * (cellWidth + GAP), from + spot / columns * ROW, cellWidth);
+	/** Lay items out between two heights. Whatever doesn't fit can be scrolled to. */
+	protected <T> void list(List<T> items, int columns, int from, int to, int cellHeight, Cell<T> cell) {
+		int pitch = cellHeight + GAP;
+		int visible = Math.max(1, (to - from + GAP) / pitch);
+		int lines = (items.size() + columns - 1) / columns;
+		scrollMax = Math.max(0, lines - visible);
+		scroll = Math.clamp(scroll, 0, scrollMax);
+		scrollFrom = from;
+		scrollTo = from + visible * pitch - GAP;
+
+		int space = right - left - (scrollMax > 0 ? 8 : 0);
+		int cellWidth = (space - GAP * (columns - 1)) / columns;
+		for (int i = scroll * columns; i < Math.min(items.size(), (scroll + visible) * columns); i++) {
+			int spot = i - scroll * columns;
+			cell.place(items.get(i), left + spot % columns * (cellWidth + GAP), from + spot / columns * pitch, cellWidth);
 		}
 	}
 
-	/** Back button on the left, page buttons on the right. */
-	protected void footer() {
-		int y = bottom - 20;
-		row(new FlatButton(left, y, 60, parent == null ? "Close" : "< Back", this::onClose));
-		if (pages > 1) {
-			row(new FlatButton(right - 104, y, 24, "<", () -> turn(-1)).enabled(page > 0));
-			row(new FlatButton(right - 76, y, 48, (page + 1) + " / " + pages, () -> { }).enabled(false));
-			row(new FlatButton(right - 24, y, 24, ">", () -> turn(1)).enabled(page < pages - 1));
-		}
-	}
-
-	/** An on/off setting that saves itself. */
-	protected void toggle(int x, int line, int width, String name, boolean on, Consumer<Boolean> set, String hint) {
-		row(new FlatButton(x, top + line * ROW, width, name, () -> {
-			set.accept(!on);
-			saveAndRefresh();
-		}).toggle(on).hint(hint));
-	}
-
-	protected void saveAndRefresh() {
-		Config.save();
-		refresh();
-	}
-
-	protected void firstPage() {
-		page = 0;
-	}
-
-	private void turn(int by) {
-		int next = Math.clamp(page + by, 0, pages - 1);
-		if (next == page) return;
-		page = next;
-		refresh();
+	protected void scrollToTop() {
+		scroll = 0;
 	}
 
 	@Override
 	public boolean mouseScrolled(double x, double y, double scrollX, double scrollY) {
-		if (scrollY != 0) turn(scrollY < 0 ? 1 : -1);
+		int next = Math.clamp(scroll - (int) Math.signum(scrollY), 0, scrollMax);
+		if (next != scroll) {
+			scroll = next;
+			refresh();
+		}
 		return true;
 	}
 
 	protected EditBox textBox(int x, int y, int boxWidth, String hint) {
-		EditBox box = new EditBox(font, x, y, boxWidth, 20, Component.literal(hint));
-		box.setHint(Component.literal(hint).withColor(0xFF9AA3C2));
+		EditBox box = new EditBox(font, x, y, boxWidth, 18, Component.literal(hint));
+		box.setHint(Component.literal(hint).withColor(0xFF9A9CA8));
 		box.setMaxLength(48);
 		return addRenderableWidget(box);
 	}
@@ -182,25 +171,49 @@ public abstract class MenuScreen extends Screen {
 	protected void confirm(String question, String detail, Runnable yes) {
 		minecraft.setScreen(new ConfirmScreen(answer -> {
 			minecraft.setScreen(this);
-			if (answer) {
-				yes.run();
-			}
+			if (answer) yes.run();
 		}, Component.literal(question), Component.literal(detail)));
 	}
 
-	protected void text(GuiGraphics graphics, String text, int y, int color) {
-		graphics.drawCenteredString(font, text, (left + right) / 2, y, color);
+	/** Show a short message at the bottom for a few seconds. */
+	protected void notice(String text) {
+		notice = text;
+		noticeUntil = System.currentTimeMillis() + 4000;
+	}
+
+	protected void open(Section next) {
+		minecraft.setScreen(new SettingsScreen(next));
 	}
 
 	@Override
 	public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
-		graphics.fill(left - 8, top - 38, right + 8, bottom + 8, 0xF0161B2E);
-		graphics.fill(left - 8, top - 6, right + 8, top - 4, tab.color);
-		graphics.blit(RenderPipelines.GUI_TEXTURED, LOGO, left, top - 32, 0, 0, 24, 24, 24, 24);
+		int panelRight = right + 10;
+		int panelBottom = bottom + 10;
+		graphics.fill(panelX, panelY, panelRight, panelBottom, 0xF81B1C21);
+		graphics.fill(panelX, panelY, panelX + sideWidth, panelBottom, 0xFF141519);
+		graphics.blit(RenderPipelines.GUI_TEXTURED, LOGO, panelX + 6, panelY + 6, 0, 0, 24, 24, 24, 24);
+		graphics.drawString(font, "SMP", panelX + 35, panelY + 14, 0xFF5CC8FF);
+		graphics.drawString(font, "ost", panelX + 35 + font.width("SMP"), panelY + 14, 0xFFECECF1);
+		graphics.drawString(font, heading(), left + (parent == null ? 0 : 25), panelY + 13, 0xFFFFFFFF);
+
 		super.render(graphics, mouseX, mouseY, delta);
+
 		// Vanilla hides a box's hint while you're typing in it, which leaves an empty black box.
 		if (getFocused() instanceof EditBox box && box.getValue().isEmpty()) {
-			graphics.drawString(font, box.getMessage().getString(), box.getX() + 10, box.getY() + 6, 0xFF7C86A8);
+			graphics.drawString(font, box.getMessage().getString(), box.getX() + 10, box.getY() + 5, 0xFF7E808C);
+		}
+		if (scrollMax > 0) {
+			int track = scrollTo - scrollFrom;
+			int bar = Math.max(12, track / (scrollMax + 1));
+			int y = scrollFrom + (track - bar) * scroll / scrollMax;
+			graphics.fill(right - 3, scrollFrom, right, scrollTo, 0xFF26272E);
+			graphics.fill(right - 3, y, right, y + bar, 0xFF7E808C);
+		}
+		if (System.currentTimeMillis() < noticeUntil) {
+			int middle = (left + right) / 2;
+			int half = font.width(notice) / 2 + 8;
+			graphics.fill(middle - half, bottom - 18, middle + half, bottom, 0xFF7A3B1E);
+			graphics.drawCenteredString(font, notice, middle, bottom - 13, 0xFFFFFFFF);
 		}
 	}
 
@@ -212,5 +225,35 @@ public abstract class MenuScreen extends Screen {
 	@Override
 	public boolean isPauseScreen() {
 		return false;
+	}
+
+	/** One entry in the list of sections. */
+	private class SectionButton extends AbstractButton {
+		private final Section target;
+
+		SectionButton(int x, int y, int width, Section target) {
+			super(x, y, width, 20, Component.literal(target.label));
+			this.target = target;
+		}
+
+		@Override
+		protected void renderContents(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+			boolean selected = target == section;
+			if (selected || isHoveredOrFocused()) {
+				graphics.fill(getX(), getY(), getX() + width, getY() + height, selected ? 0xFF2C2E37 : 0xFF202228);
+			}
+			graphics.fill(getX() + 7, getY() + 7, getX() + 13, getY() + 13, target.color);
+			graphics.drawString(font, target.label, getX() + 20, getY() + 6, selected ? 0xFFFFFFFF : 0xFFB9BBC6);
+		}
+
+		@Override
+		public void onPress(InputWithModifiers input) {
+			open(target);
+		}
+
+		@Override
+		protected void updateWidgetNarration(NarrationElementOutput output) {
+			defaultButtonNarrationText(output);
+		}
 	}
 }

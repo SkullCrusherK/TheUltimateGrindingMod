@@ -1,7 +1,8 @@
 {
 	"key.category.smpost.main": "SMPost",
 	"key.smpost.menu": "Open SMPost menu",
-	"key.smpost.pick": "Choose librarian trade / stop search",
+	"key.smpost.pick": "Choose a villager's trade / stop search",
+	"key.smpost.search": "Search your chests",
 	"key.smpost.highlight": "Toggle villager highlights",
 	"key.smpost.hud": "Show/hide everything on screen"
 }

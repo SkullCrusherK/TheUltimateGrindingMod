@@ -15,7 +15,8 @@ import java.util.stream.Stream;
 
 /**
  * Everything that can go on the villager checklist. A goal is a short id: "book:minecraft:mending"
- * means a librarian selling Mending at its highest level, "job:minecraft:fletcher" means a fletcher.
+ * means a librarian selling Mending at its highest level, "job:minecraft:fletcher" means a fletcher, and
+ * "note:..." is something the player typed in.
  */
 public class Goals {
 	public record Preset(String name, List<String> goals) { }
@@ -29,14 +30,9 @@ public class Goals {
 			"sharpness", "fortune", "feather_falling");
 	private static final List<String> MAXED_BOOKS = join(BAREBONES_BOOKS, books("looting", "sweeping_edge",
 			"fire_aspect", "silk_touch", "respiration", "aqua_affinity", "depth_strider"));
-	private static final List<String> ULTRA_BOOKS = join(MAXED_BOOKS, books("power", "punch", "flame", "infinity",
-			"quick_charge", "multishot", "piercing", "loyalty", "riptide", "channeling", "impaling", "density",
-			"breach", "lunge", "smite", "blast_protection", "thorns", "knockback", "luck_of_the_sea", "lure"));
-
 	public static final List<Preset> PRESETS = List.of(
-			new Preset("Barebones", join(BAREBONES_BOOKS, MAIN_JOBS)),
-			new Preset("Maxed", join(MAXED_BOOKS, MAIN_JOBS)),
-			new Preset("Ultra", join(ULTRA_BOOKS, MAIN_JOBS)));
+			new Preset("Barebones", join(MAIN_JOBS, BAREBONES_BOOKS)),
+			new Preset("Maxed", join(MAIN_JOBS, MAXED_BOOKS)));
 
 	/** Books villagers can sell in this world, by id. Rebuilt for each world, since servers can change it. */
 	private static final Map<String, Holder<Enchantment>> BOOKS = new LinkedHashMap<>();
@@ -71,11 +67,10 @@ public class Goals {
 
 	/** All possible goals, for editing the list. Curses are left out. */
 	public static List<String> all(Minecraft mc) {
-		List<String> all = new ArrayList<>();
+		List<String> all = new ArrayList<>(JOBS);
 		books(mc).forEach((id, enchantment) -> {
 			if (!enchantment.is(EnchantmentTags.CURSE)) all.add(id);
 		});
-		all.addAll(JOBS);
 		return all;
 	}
 
@@ -84,7 +79,17 @@ public class Goals {
 		return preset.goals().stream().filter(id -> id.startsWith("job:") || books(mc).containsKey(id)).toList();
 	}
 
+	/** Jobs first, then books, then the player's own entries. */
+	public static List<String> sorted(List<String> goals) {
+		return goals.stream().sorted(Comparator.comparing(goal -> goal.startsWith("job:") ? 0 : goal.startsWith("book:") ? 1 : 2)).toList();
+	}
+
+	public static boolean isNote(String goal) {
+		return goal.startsWith("note:");
+	}
+
 	public static String label(Minecraft mc, String goal) {
+		if (isNote(goal)) return goal.substring(5);
 		Holder<Enchantment> enchantment = books(mc).get(goal);
 		if (enchantment != null) {
 			return Enchantment.getFullname(enchantment, enchantment.value().getMaxLevel()).getString();

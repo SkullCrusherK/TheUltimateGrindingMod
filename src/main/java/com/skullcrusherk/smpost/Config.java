@@ -25,8 +25,13 @@ public class Config {
 	/** Check off villagers when their trades are opened. */
 	public boolean autoCheck = true;
 	public boolean duplicateWarning = true;
-	/** How the villager checklist shows on screen. */
+	/** Whether and how the villager checklist shows on screen. */
+	public boolean villagerShown = true;
 	public Checklists.View villagerView = Checklists.View.LEFT;
+	/** Remember what's in opened chests and show the search bar. */
+	public boolean chestSearch = true;
+	/** Keep the trade finder going while the game isn't the active window. */
+	public boolean rerollTabbedOut = true;
 	/** Last choices in the trade picker. */
 	public boolean maxLevelOnly = true;
 	public int maxPrice = 64;
@@ -53,7 +58,11 @@ public class Config {
 		} catch (Exception e) {
 			SMPost.LOGGER.warn("Could not read {}, using defaults", path, e);
 		}
-		if (instance.villagerView == null) instance.villagerView = Checklists.View.LEFT;
+		if (instance.villagerView == null) {
+			// Older versions had "Off" as a view.
+			instance.villagerView = Checklists.View.LEFT;
+			instance.villagerShown = false;
+		}
 	}
 
 	public static void save() {

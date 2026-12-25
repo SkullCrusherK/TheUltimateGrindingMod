@@ -32,7 +32,7 @@ import java.util.Set;
 /** The villager checklist and the player's own lists. Each world or server has its own set. */
 public class Checklists {
 	public enum View {
-		LEFT("What's left"), ALL("Full list"), OFF("Off");
+		LEFT("What's left"), ALL("Full list");
 
 		public final String label;
 
@@ -52,7 +52,9 @@ public class Checklists {
 
 	public static class CustomList {
 		public String name = "";
-		public View view = View.OFF;
+		/** Whether it's on screen while playing. */
+		public boolean shown = true;
+		public View view = View.LEFT;
 		public List<Item> items = new ArrayList<>();
 
 		public long doneCount() {
@@ -85,7 +87,7 @@ public class Checklists {
 		currentKey = null;
 	}
 
-	private static String worldKey(Minecraft mc) {
+	static String worldKey(Minecraft mc) {
 		if (mc.getSingleplayerServer() != null) {
 			Path folder = mc.getSingleplayerServer().getWorldPath(LevelResource.ROOT).toAbsolutePath().normalize();
 			return "world:" + folder.getFileName();
@@ -162,7 +164,16 @@ public class Checklists {
 		if (!Files.exists(file())) return;
 		try {
 			Map<String, World> read = GSON.fromJson(Files.readString(file()), new TypeToken<LinkedHashMap<String, World>>() { }.getType());
-			if (read != null) worlds = read;
+			if (read == null) return;
+			worlds = read;
+			for (World world : worlds.values()) {
+				for (CustomList list : world.lists) {
+					// Older versions had "Off" as a view.
+					if (list.view != null) continue;
+					list.view = View.LEFT;
+					list.shown = false;
+				}
+			}
 		} catch (Exception e) {
 			SMPost.LOGGER.warn("Could not read the checklists; keeping the old file as a backup", e);
 			try {

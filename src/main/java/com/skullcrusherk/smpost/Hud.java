@@ -28,6 +28,7 @@ public class Hud {
 
 		y = 6;
 		if (TradeFinder.isRunning()) line(graphics, mc, TradeFinder.status(), 0xFF5CC8FF);
+		if (ChestSearch.isActive()) line(graphics, mc, ChestSearch.status(), 0xFFFFC73A);
 		if (Config.get().cureTimer) {
 			for (String text : CureTimer.lines(mc)) line(graphics, mc, text, 0xFFFF9A6B);
 		}
@@ -35,18 +36,18 @@ public class Hud {
 
 		List<Panel> panels = new ArrayList<>();
 		Checklists.World world = Checklists.get(mc);
-		if (!world.goals.isEmpty()) {
+		if (Config.get().villagerShown && !world.goals.isEmpty()) {
 			add(panels, "Villagers", Config.get().villagerView, 0xFF5CC8FF,
-					world.goals.stream().map(goal -> new Line(Goals.label(mc, goal), Checklists.has(mc, goal))).toList());
+					Goals.sorted(world.goals).stream().map(goal -> new Line(Goals.label(mc, goal), Checklists.has(mc, goal))).toList());
 		}
 		for (Checklists.CustomList list : world.lists) {
+			if (!list.shown) continue;
 			add(panels, list.name, list.view, 0xFFFFD24A, list.items.stream().map(item -> new Line(item.text, item.done)).toList());
 		}
 		panels(graphics, mc, panels);
 	}
 
 	private static void add(List<Panel> panels, String name, Checklists.View view, int color, List<Line> all) {
-		if (view == Checklists.View.OFF) return;
 		long done = all.stream().filter(Line::done).count();
 		List<Line> shown = view == Checklists.View.LEFT ? all.stream().filter(line -> !line.done()).toList() : all;
 		if (shown.isEmpty() && !all.isEmpty()) shown = List.of(new Line("All done!", true));

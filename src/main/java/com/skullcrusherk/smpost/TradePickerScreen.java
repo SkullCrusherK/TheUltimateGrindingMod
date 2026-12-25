@@ -1,6 +1,7 @@
 package com.skullcrusherk.smpost;
 
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.Holder;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.item.enchantment.Enchantment;
@@ -9,23 +10,31 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 
-/** Click a book and the search starts. Books you still need come first; ones you have are checked. */
+/** Click a trade and the search starts. For librarians, books you still need come first. */
 public class TradePickerScreen extends MenuScreen {
 	private final Villager villager;
+	private final Job job;
 	private EditBox search;
 
-	public TradePickerScreen(Villager villager) {
-		super("Choose a trade", Tab.GRINDING, null);
+	public TradePickerScreen(Screen parent, Villager villager) {
+		super("Choose a trade", Section.VILLAGERS, parent);
 		this.villager = villager;
+		this.job = Job.ofFresh(villager);
+	}
+
+	@Override
+	protected String heading() {
+		return job == null ? title.getString() : job.label() + ": choose a trade";
 	}
 
 	@Override
 	protected void build() {
+		if (job != Job.LIBRARIAN) return;
 		String typed = search == null ? "" : search.getValue();
-		search = textBox(left, top, right - left - 208, "Search books");
+		search = textBox(left, top, right - left - 182, "Search books");
 		search.setValue(typed);
 		search.setResponder(text -> {
-			firstPage();
+			scrollToTop();
 			refresh();
 		});
 		setInitialFocus(search);
@@ -33,27 +42,35 @@ public class TradePickerScreen extends MenuScreen {
 
 	@Override
 	protected void buildRows() {
+		if (job == null) return;
+		if (job != Job.LIBRARIAN) {
+			list(job.trades, 2, top, bottom, LINE, (trade, x, y, cell) -> row(new FlatButton(x, y, cell, LINE, trade.label(), () -> {
+				minecraft.setScreen(null);
+				TradeFinder.startTrade(minecraft, villager, job, trade);
+			})));
+			return;
+		}
+
 		Config config = Config.get();
-		row(new FlatButton(right - 204, top, 72, config.maxLevelOnly ? "Max level" : "Any level", () -> {
+		row(new FlatButton(right - 178, top, 58, 18, config.maxLevelOnly ? "Max level" : "Any level", () -> {
 			config.maxLevelOnly = !config.maxLevelOnly;
 			refresh();
 		}).hint("Only accept the highest level, or take any"));
-		row(new FlatButton(right - 128, top, 20, "-", () -> price(-1)));
-		row(new FlatButton(right - 104, top, 80, "Pay up to " + config.maxPrice, () -> { }).enabled(false).hint("The most emeralds you'll pay"));
-		row(new FlatButton(right - 20, top, 20, "+", () -> price(1)));
+		row(new FlatButton(right - 116, top, 18, 18, "-", () -> price(-1)));
+		row(new FlatButton(right - 96, top, 76, 18, "Pay up to " + config.maxPrice, () -> { }).enabled(false).hint("The most emeralds you'll pay"));
+		row(new FlatButton(right - 18, top, 18, 18, "+", () -> price(1)));
 
 		String query = search.getValue().toLowerCase(Locale.ROOT).trim();
 		List<String> goals = Checklists.get(minecraft).goals;
 		List<Holder<Enchantment>> books = Goals.books(minecraft).values().stream()
 				.filter(book -> Goals.name(book).toLowerCase(Locale.ROOT).contains(query))
 				.sorted(Comparator.comparing(book -> !needed(goals, book))).toList();
-		list(books, 3, top + ROW, bottom - ROW, (book, x, y, cell) -> {
+		list(books, 2, top + 24, bottom, LINE, (book, x, y, cell) -> {
 			int level = config.maxLevelOnly ? book.value().getMaxLevel() : 1;
 			String label = config.maxLevelOnly ? Enchantment.getFullname(book, level).getString() : Goals.name(book);
-			FlatButton button = new FlatButton(x, y, cell, label, () -> choose(book, level, label)).check(Checklists.has(minecraft, Goals.bookId(book)));
-			row(needed(goals, book) ? button.accent(tab.color) : button);
+			FlatButton button = new FlatButton(x, y, cell, LINE, label, () -> choose(book, level, label)).check(Checklists.has(minecraft, Goals.bookId(book)));
+			row(needed(goals, book) ? button.accent(section.color) : button);
 		});
-		footer();
 	}
 
 	private boolean needed(List<String> goals, Holder<Enchantment> book) {
@@ -68,8 +85,8 @@ public class TradePickerScreen extends MenuScreen {
 
 	private void choose(Holder<Enchantment> book, int level, String label) {
 		Runnable start = () -> {
-			onClose();
-			TradeFinder.start(minecraft, villager, book, level, Config.get().maxPrice, label);
+			minecraft.setScreen(null);
+			TradeFinder.startBook(minecraft, villager, book, level, Config.get().maxPrice, label);
 		};
 		if (Config.get().duplicateWarning && Checklists.has(minecraft, Goals.bookId(book))) {
 			confirm("You already have " + Goals.label(minecraft, Goals.bookId(book)), "Do you want another villager with this book?", start);
@@ -79,8 +96,7 @@ public class TradePickerScreen extends MenuScreen {
 	}
 
 	@Override
-	public void onClose() {
+	public void removed() {
 		Config.save();
-		super.onClose();
 	}
 }

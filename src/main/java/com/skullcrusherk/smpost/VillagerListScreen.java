@@ -2,82 +2,124 @@ package com.skullcrusherk.smpost;
 
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.core.Holder;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.item.enchantment.Enchantment;
 
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
-/** The villager checklist: pick a preset, edit it, and check things off. */
+/** The villager checklist: check things off, reroll for them, and change what's on it. */
 public class VillagerListScreen extends MenuScreen {
-	private boolean editing;
-
 	public VillagerListScreen(Screen parent) {
-		super("Villager checklist", Tab.GRINDING, parent);
+		super("Villager checklist", Section.CHECKLISTS, parent);
+	}
+
+	private List<String> goals() {
+		return Checklists.get(minecraft).goals;
 	}
 
 	@Override
-	protected void build() { }
+	protected String heading() {
+		long done = goals().stream().filter(goal -> Checklists.has(minecraft, goal)).count();
+		return title.getString() + "  " + done + "/" + goals().size();
+	}
 
 	@Override
 	protected void buildRows() {
-		Checklists.World world = Checklists.get(minecraft);
 		int width = (right - left - GAP * 3) / 4;
-		for (int i = 0; i < Goals.PRESETS.size(); i++) {
-			Goals.Preset preset = Goals.PRESETS.get(i);
-			FlatButton button = new FlatButton(left + i * (width + GAP), top, width, preset.name(), () -> use(preset));
-			row(isCurrent(preset) ? button.accent(tab.color) : button);
+		int x = left;
+		for (Goals.Preset preset : Goals.PRESETS) {
+			FlatButton button = new FlatButton(x, top, width, LINE, preset.name(), () -> use(preset));
+			row(isCurrent(preset) ? button.accent(section.color) : button);
+			x += width + GAP;
 		}
-		row(new FlatButton(left + 3 * (width + GAP), top, width, editing ? "Done" : "Edit list", () -> {
-			editing = !editing;
-			firstPage();
+		row(new FlatButton(x, top, width, LINE, "+ Add item", () -> minecraft.setScreen(new AddItemScreen(this))));
+		Checklists.View view = Config.get().villagerView;
+		row(new FlatButton(x + width + GAP, top, width, LINE, view.label, () -> {
+			Config.get().villagerView = view.next();
+			Config.save();
 			refresh();
-		}).accent(editing ? 0xFFFFD24A : 0));
+		}).hint("On screen: what's left, or the full list"));
 
-		int from = top + ROW + (editing ? 12 : 0);
-		List<String> goals = editing ? Goals.all(minecraft) : world.goals;
-		list(goals, 3, from, bottom - ROW, (goal, x, y, cell) -> {
-			boolean checked = editing ? world.goals.contains(goal) : Checklists.has(minecraft, goal);
-			row(new FlatButton(x, y, cell, Goals.label(minecraft, goal), () -> click(goal, checked)).check(checked));
+		list(Goals.sorted(goals()), 1, top + LINE + 6, bottom, LINE, (goal, cellX, y, cell) -> {
+			boolean has = Checklists.has(minecraft, goal);
+			boolean canReroll = goal.startsWith("book:") || Job.byGoal(goal) != null;
+			int buttons = canReroll ? 24 + 52 : 24;
+			row(new FlatButton(cellX, y, cell - buttons, LINE, Goals.label(minecraft, goal), () -> {
+				Checklists.setHas(minecraft, goal, !has);
+				refresh();
+			}).check(has));
+			if (canReroll) row(new FlatButton(cellX + cell - 72, y, 48, LINE, "Reroll", () -> reroll(goal)).hint("Get this from the new villager next to you"));
+			row(new FlatButton(cellX + cell - 20, y, 20, LINE, "x", () -> {
+				goals().remove(goal);
+				Checklists.save();
+				refresh();
+			}).hint("Take it off the list"));
 		});
-		footer();
 	}
 
-	private void click(String goal, boolean checked) {
-		if (editing) {
-			List<String> goals = Checklists.get(minecraft).goals;
-			if (checked) goals.remove(goal);
-			else goals.add(goal);
-			Checklists.save();
-		} else {
-			Checklists.setHas(minecraft, goal, !checked);
+	private void reroll(String goal) {
+		if (TradeFinder.isRunning()) {
+			notice("Already searching");
+			return;
 		}
-		refresh();
+		Holder<Enchantment> book = Goals.books(minecraft).get(goal);
+		Job job = book != null ? Job.LIBRARIAN : Job.byGoal(goal);
+		if (job == null) {
+			notice("Villagers here don't sell that");
+			return;
+		}
+		Villager villager = TradeFinder.target(minecraft, job);
+		if (villager == null) {
+			notice("Stand next to a new " + job.label().toLowerCase() + " first");
+		} else if (book == null) {
+			minecraft.setScreen(new TradePickerScreen(this, villager));
+		} else {
+			String label = Goals.label(minecraft, goal);
+			Runnable start = () -> {
+				minecraft.setScreen(null);
+				TradeFinder.startBook(minecraft, villager, book, book.value().getMaxLevel(), Config.get().maxPrice, label);
+			};
+			if (Config.get().duplicateWarning && Checklists.has(minecraft, goal)) {
+				confirm("You already have " + label, "Do you want another villager with this book?", start);
+			} else {
+				start.run();
+			}
+		}
+	}
+
+	private static Set<String> withoutNotes(List<String> goals) {
+		Set<String> result = new HashSet<>(goals);
+		result.removeIf(Goals::isNote);
+		return result;
 	}
 
 	private boolean isCurrent(Goals.Preset preset) {
-		return new HashSet<>(Checklists.get(minecraft).goals).equals(new HashSet<>(Goals.goalsOf(minecraft, preset)));
+		return withoutNotes(goals()).equals(new HashSet<>(Goals.goalsOf(minecraft, preset)));
 	}
 
 	private void use(Goals.Preset preset) {
-		boolean edited = !Checklists.get(minecraft).goals.isEmpty() && Goals.PRESETS.stream().noneMatch(this::isCurrent);
 		Runnable apply = () -> {
-			Checklists.get(minecraft).goals = new ArrayList<>(Goals.goalsOf(minecraft, preset));
+			List<String> next = new ArrayList<>(Goals.goalsOf(minecraft, preset));
+			goals().stream().filter(Goals::isNote).forEach(next::add);
+			Checklists.get(minecraft).goals = next;
 			Checklists.save();
-			editing = false;
-			firstPage();
+			scrollToTop();
 			refresh();
 		};
-		if (edited) confirm("Switch to " + preset.name() + "?", "This replaces your edited list. Your check marks stay.", apply);
+		boolean edited = !withoutNotes(goals()).isEmpty() && Goals.PRESETS.stream().noneMatch(this::isCurrent);
+		if (edited) confirm("Switch to " + preset.name() + "?", "This replaces your list. Your check marks and own items stay.", apply);
 		else apply.run();
 	}
 
 	@Override
 	public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
 		super.render(graphics, mouseX, mouseY, delta);
-		if (editing) {
-			text(graphics, "Check everything you want on your list", top + ROW, 0xFFFFD24A);
-		} else if (Checklists.get(minecraft).goals.isEmpty()) {
-			text(graphics, "Pick a preset to start, or build your own with Edit list", (top + bottom) / 2, 0xFFC9CFE4);
+		if (goals().isEmpty()) {
+			graphics.drawCenteredString(font, "Pick a preset, or add your own items", (left + right) / 2, (top + bottom) / 2, 0xFFA9ABB7);
 		}
 	}
 }

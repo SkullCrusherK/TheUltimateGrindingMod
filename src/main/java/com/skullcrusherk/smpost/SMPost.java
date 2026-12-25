@@ -7,6 +7,7 @@ import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -16,7 +17,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.npc.villager.Villager;
-import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.inventory.MerchantMenu;
 import net.minecraft.world.phys.EntityHitResult;
 import org.lwjgl.glfw.GLFW;
@@ -31,6 +31,8 @@ public class SMPost implements ClientModInitializer {
 	private static Villager lastVillager;
 	private static KeyMapping menuKey;
 	private static KeyMapping pickKey;
+	private static KeyMapping hudKey;
+	private static KeyMapping searchKey;
 
 	@Override
 	public void onInitializeClient() {
@@ -40,7 +42,8 @@ public class SMPost implements ClientModInitializer {
 		menuKey = key("menu", GLFW.GLFW_KEY_O, category);
 		pickKey = key("pick", GLFW.GLFW_KEY_V, category);
 		KeyMapping highlightKey = key("highlight", GLFW.GLFW_KEY_H, category);
-		KeyMapping hudKey = key("hud", GLFW.GLFW_KEY_J, category);
+		hudKey = key("hud", GLFW.GLFW_KEY_J, category);
+		searchKey = key("search", GLFW.GLFW_KEY_K, category);
 
 		UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
 			if (level.isClientSide()) {
@@ -49,12 +52,18 @@ public class SMPost implements ClientModInitializer {
 			return InteractionResult.PASS;
 		});
 
+		UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
+			if (level.isClientSide()) ChestMemory.onUse(Minecraft.getInstance(), hit.getBlockPos());
+			return InteractionResult.PASS;
+		});
+
 		ScreenEvents.AFTER_INIT.register((mc, screen, width, height) -> {
-			if (screen instanceof MerchantScreen && lastVillager != null && isFreshLibrarian(lastVillager)) {
+			ChestSearch.addBar(mc, screen, width, height);
+			if (screen instanceof MerchantScreen && lastVillager != null && Job.ofFresh(lastVillager) != null) {
 				Villager villager = lastVillager;
 				Screens.getButtons(screen).add(Button.builder(Component.literal("Choose trade..."), b -> {
 					mc.player.closeContainer();
-					mc.setScreen(new TradePickerScreen(villager));
+					mc.setScreen(new TradePickerScreen(null, villager));
 				}).bounds(width / 2 - 50, Math.max(2, height / 2 - 108), 100, 20).build());
 			}
 		});
@@ -63,7 +72,12 @@ public class SMPost implements ClientModInitializer {
 
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
 			while (menuKey.consumeClick()) {
-				if (mc.player != null) mc.setScreen(new GrindingScreen());
+				if (mc.player != null) mc.setScreen(new SettingsScreen());
+			}
+			while (searchKey.consumeClick()) {
+				if (mc.player == null) continue;
+				if (Config.get().chestSearch) mc.setScreen(new ChestSearchScreen());
+				else say(mc, "Chest search is off. Turn it on in the SMPost menu.");
 			}
 			while (pickKey.consumeClick()) onPickKey(mc);
 			while (highlightKey.consumeClick()) {
@@ -81,6 +95,8 @@ public class SMPost implements ClientModInitializer {
 				RestockTracker.onDisconnect();
 				CureTimer.clear();
 				Checklists.onDisconnect();
+				ChestMemory.onDisconnect();
+				ChestSearch.setQuery("");
 				Goals.clear();
 				TradeFinder.reset();
 				return;
@@ -91,6 +107,8 @@ public class SMPost implements ClientModInitializer {
 			}
 			if (Config.get().cureTimer) CureTimer.tick(mc);
 			TradeFinder.tick(mc);
+			ChestMemory.tick(mc);
+			ChestSearch.tick(mc);
 		});
 	}
 
@@ -104,10 +122,10 @@ public class SMPost implements ClientModInitializer {
 		if (TradeFinder.isRunning()) {
 			TradeFinder.stop(mc, "Search stopped.");
 		} else if (mc.hitResult instanceof EntityHitResult hit && hit.getEntity() instanceof Villager villager
-				&& isFreshLibrarian(villager)) {
-			mc.setScreen(new TradePickerScreen(villager));
+				&& Job.ofFresh(villager) != null) {
+			mc.setScreen(new TradePickerScreen(null, villager));
 		} else {
-			say(mc, "Look at a novice librarian first.");
+			say(mc, "Look at a new villager with a job first.");
 		}
 	}
 
@@ -115,10 +133,12 @@ public class SMPost implements ClientModInitializer {
 		return pickKey.getTranslatedKeyMessage().getString();
 	}
 
-	/** Only level 1 librarians can still change their trades. */
-	static boolean isFreshLibrarian(Villager villager) {
-		return villager.getVillagerData().profession().is(VillagerProfession.LIBRARIAN)
-				&& villager.getVillagerData().level() <= 1;
+	static String hudKeyName() {
+		return hudKey.getTranslatedKeyMessage().getString();
+	}
+
+	static String searchKeyName() {
+		return searchKey.getTranslatedKeyMessage().getString();
 	}
 
 	static void say(Minecraft mc, String text) {

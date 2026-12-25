@@ -11,23 +11,26 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.protocol.game.ClientboundMerchantOffersPacket;
 import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
 import net.minecraft.sounds.SoundEvents;
-import net.minecraft.tags.ItemTags;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.item.trading.MerchantOffer;
-import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
+import org.lwjgl.glfw.GLFW;
+
+import java.util.function.Predicate;
 
 /**
- * Gets a librarian to offer a chosen book by repeating what a player would do: check the trades,
- * break the lectern, wait for the villager to lose its job, put the lectern back, check again.
+ * Gets a new villager to offer a chosen trade by repeating what a player would do: check the trades,
+ * break its job block, wait for it to lose its job, put the block back, check again.
  * The server rolls the trades, so this can't set one directly; it just does the clicking.
  */
 public class TradeFinder {
@@ -44,17 +47,16 @@ public class TradeFinder {
 	private static float startHealth;
 
 	private static Villager villager;
-	private static BlockPos lectern;
-	private static String wantedId;
+	private static Job job;
+	private static BlockPos station;
+	private static Predicate<MerchantOffer> wanted;
 	private static String wantedName;
-	private static int wantedLevel;
-	private static int wantedPrice;
 
 	public static boolean isRunning() {
 		return step != Step.IDLE;
 	}
 
-	/** True while we mine the lectern, so vanilla doesn't cancel it for the mouse not being held. */
+	/** True while we mine the job block, so vanilla doesn't cancel it for the mouse not being held. */
 	public static boolean isBreaking() {
 		return step == Step.BREAK;
 	}
@@ -63,15 +65,47 @@ public class TradeFinder {
 		return "Finding " + wantedName + " | rolls: " + rolls;
 	}
 
-	public static void start(Minecraft mc, Villager target, Holder<Enchantment> enchantment, int level, int maxPrice, String name) {
+	/** The villager to use for a job: the one we're looking at, or else the nearest one in reach. Null if none. */
+	public static Villager target(Minecraft mc, Job wantedJob) {
+		if (mc.hitResult instanceof EntityHitResult hit && hit.getEntity() instanceof Villager looked && fits(looked, wantedJob)) {
+			return looked;
+		}
+		Villager best = null;
+		double bestDistance = VILLAGER_REACH;
+		for (Entity entity : mc.level.entitiesForRendering()) {
+			if (!(entity instanceof Villager candidate) || !fits(candidate, wantedJob)) continue;
+			double d = distance(mc.player, candidate.getEyePosition());
+			if (d < bestDistance) {
+				bestDistance = d;
+				best = candidate;
+			}
+		}
+		return best;
+	}
+
+	private static boolean fits(Villager candidate, Job wantedJob) {
+		Job fresh = Job.ofFresh(candidate);
+		return fresh != null && (wantedJob == null || fresh == wantedJob);
+	}
+
+	public static void startBook(Minecraft mc, Villager target, Holder<Enchantment> enchantment, int level, int maxPrice, String name) {
+		String id = enchantment.getRegisteredName();
+		start(mc, target, Job.LIBRARIAN, name, offer -> offer.getCostA().getCount() <= maxPrice && sellsBook(offer, id, level));
+	}
+
+	public static void startTrade(Minecraft mc, Villager target, Job targetJob, Job.Trade trade) {
+		start(mc, target, targetJob, trade.label().toLowerCase(), trade::matches);
+	}
+
+	private static void start(Minecraft mc, Villager target, Job targetJob, String name, Predicate<MerchantOffer> match) {
 		villager = target;
-		wantedId = enchantment.getRegisteredName();
-		wantedLevel = level;
-		wantedPrice = maxPrice;
+		job = targetJob;
+		wanted = match;
 		wantedName = name;
-		lectern = findLectern(mc);
-		if (lectern == null) {
-			SMPost.say(mc, "No lectern in reach. Stand where you can reach both it and the librarian.");
+		station = findStation(mc);
+		if (station == null) {
+			SMPost.say(mc, "No " + job.blockName() + " in reach. Stand where you can reach both it and the villager.");
+			reset();
 			return;
 		}
 		rolls = 0;
@@ -79,7 +113,7 @@ public class TradeFinder {
 		startHealth = mc.player.getHealth();
 		RestockTracker.forget(villager.getUUID());
 		Checklists.forget(mc, villager);
-		SMPost.say(mc, "Looking for " + wantedName + ". Stay still; press the trade key again to stop.");
+		SMPost.say(mc, "Looking for: " + name + ". Stay still; press " + SMPost.pickKeyName() + " to stop.");
 		go(Step.CHECK);
 	}
 
@@ -88,6 +122,8 @@ public class TradeFinder {
 		reset();
 		if (breaking && mc.gameMode != null) mc.gameMode.stopDestroyBlock();
 		SMPost.say(mc, why);
+		// Flash the taskbar if the player is doing something else.
+		if (!mc.isWindowActive()) GLFW.glfwRequestWindowAttention(mc.getWindow().handle());
 	}
 
 	public static void reset() {
@@ -115,8 +151,8 @@ public class TradeFinder {
 			return;
 		}
 		startHealth = player.getHealth();
-		if (distance(player, Vec3.atCenterOf(lectern)) > REACH || distance(player, villager.getEyePosition()) > VILLAGER_REACH) {
-			stop(mc, "Too far from the lectern or villager.");
+		if (distance(player, Vec3.atCenterOf(station)) > REACH || distance(player, villager.getEyePosition()) > VILLAGER_REACH) {
+			stop(mc, "Too far from the " + job.blockName() + " or villager.");
 			return;
 		}
 
@@ -133,41 +169,41 @@ public class TradeFinder {
 					else go(Step.CHECK);
 				}
 			}
-			case BREAK -> breakLectern(mc, player);
+			case BREAK -> breakStation(mc, player);
 			case WAIT_JOBLESS -> {
 				if (hasJob(VillagerProfession.NONE)) {
 					tries = 0;
 					go(Step.PLACE);
 				} else if (ticks > 600) {
-					stop(mc, "The villager kept its job. Is another lectern nearby, or has it been traded with?");
+					stop(mc, "The villager kept its job. Is another " + job.blockName() + " nearby, or has it been traded with?");
 				}
 			}
-			case PLACE -> placeLectern(mc, player);
+			case PLACE -> placeStation(mc, player);
 			case WAIT_JOB -> {
-				if (hasJob(VillagerProfession.LIBRARIAN)) {
+				if (hasJob(job.profession)) {
 					tries = 0;
 					go(Step.CHECK);
 				} else if (ticks > 1200) {
-					stop(mc, "The villager didn't take the lectern. Check that it's daytime and it can reach it.");
+					stop(mc, "The villager didn't take the " + job.blockName() + ". Check that it's daytime and it can reach it.");
 				}
 			}
 			default -> { }
 		}
 	}
 
-	private static void breakLectern(Minecraft mc, LocalPlayer player) {
-		if (!mc.level.getBlockState(lectern).is(Blocks.LECTERN)) {
+	private static void breakStation(Minecraft mc, LocalPlayer player) {
+		if (!mc.level.getBlockState(station).is(job.block)) {
 			go(Step.WAIT_JOBLESS);
 			return;
 		}
-		look(player, Vec3.atCenterOf(lectern));
-		if (ticks == 1) {
-			int axe = findInHotbar(player, true);
-			if (axe >= 0) player.getInventory().setSelectedSlot(axe);
+		look(player, Vec3.atCenterOf(station));
+		if (ticks == 1 && !selectTool(player, mc.level.getBlockState(station))) {
+			stop(mc, "Put a pickaxe in your hotbar so the " + job.blockName() + " drops when it breaks.");
+			return;
 		}
 		if (ticks < 3) return;
 		if (ticks > 200) {
-			stop(mc, "Couldn't break the lectern. Is it in a claim?");
+			stop(mc, "Couldn't break the " + job.blockName() + ". Is it in a claim?");
 			return;
 		}
 		ItemStack tool = player.getMainHandItem();
@@ -175,33 +211,33 @@ public class TradeFinder {
 			stop(mc, "Your tool is about to break, so I stopped.");
 			return;
 		}
-		if (mc.gameMode.continueDestroyBlock(lectern, Direction.UP)) player.swing(InteractionHand.MAIN_HAND);
+		if (mc.gameMode.continueDestroyBlock(station, Direction.UP)) player.swing(InteractionHand.MAIN_HAND);
 	}
 
-	private static void placeLectern(Minecraft mc, LocalPlayer player) {
-		if (mc.level.getBlockState(lectern).is(Blocks.LECTERN)) {
+	private static void placeStation(Minecraft mc, LocalPlayer player) {
+		if (mc.level.getBlockState(station).is(job.block)) {
 			// Give the server a moment to reject the placement before trusting it.
 			if (ticks % 20 >= 10) go(Step.WAIT_JOB);
 			return;
 		}
-		Vec3 spot = Vec3.atBottomCenterOf(lectern);
+		Vec3 spot = Vec3.atBottomCenterOf(station);
 		look(player, spot);
 		if (ticks % 20 != 3) return;
 		if (++tries > 10) {
-			stop(mc, "Couldn't place the lectern. Keep one in your offhand or hotbar and the spot clear.");
+			stop(mc, "Couldn't place the " + job.blockName() + ". Keep one in your offhand or hotbar and the spot clear.");
 			return;
 		}
 
 		InteractionHand hand;
-		if (player.getOffhandItem().is(Items.LECTERN)) {
+		if (player.getOffhandItem().is(job.block.asItem())) {
 			hand = InteractionHand.OFF_HAND;
 		} else {
-			int slot = findInHotbar(player, false);
+			int slot = stationSlot(player);
 			if (slot < 0) return; // the dropped one may still be on its way to us
 			player.getInventory().setSelectedSlot(slot);
 			hand = InteractionHand.MAIN_HAND;
 		}
-		mc.gameMode.useItemOn(player, hand, new BlockHitResult(spot, Direction.UP, lectern.below(), false));
+		mc.gameMode.useItemOn(player, hand, new BlockHitResult(spot, Direction.UP, station.below(), false));
 		player.swing(hand);
 	}
 
@@ -223,34 +259,33 @@ public class TradeFinder {
 		tries = 0;
 		rolls++;
 		for (MerchantOffer offer : packet.getOffers()) {
-			if (!matches(offer)) continue;
+			if (!wanted.test(offer)) continue;
 			mc.player.playSound(SoundEvents.PLAYER_LEVELUP, 1.0F, 1.0F);
-			stop(mc, "Got it! " + wantedName + " for " + offer.getCostA().getCount() + " emeralds after " + rolls
-					+ " roll(s). Trade once to lock it in.");
+			stop(mc, "Got it after " + rolls + " roll(s): " + wantedName + (job == Job.LIBRARIAN ? " for " + offer.getCostA().getCount() + " emeralds" : "")
+					+ ". Trade once to lock it in.");
 			return;
 		}
 		if (packet.getVillagerXp() > 0 || packet.getVillagerLevel() > 1) {
-			stop(mc, "This librarian has already been traded with, so its trades are locked.");
+			stop(mc, "This villager has already been traded with, so its trades are locked.");
 			return;
 		}
 		go(Step.BREAK);
 	}
 
-	private static boolean matches(MerchantOffer offer) {
-		if (offer.getCostA().getCount() > wantedPrice) return false;
+	private static boolean sellsBook(MerchantOffer offer, String id, int level) {
 		ItemEnchantments stored = offer.getResult().getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY);
 		for (Object2IntMap.Entry<Holder<Enchantment>> entry : stored.entrySet()) {
-			if (entry.getKey().getRegisteredName().equals(wantedId) && entry.getIntValue() >= wantedLevel) return true;
+			if (entry.getKey().getRegisteredName().equals(id) && entry.getIntValue() >= level) return true;
 		}
 		return false;
 	}
 
-	private static BlockPos findLectern(Minecraft mc) {
+	private static BlockPos findStation(Minecraft mc) {
 		BlockPos center = villager.blockPosition();
 		BlockPos best = null;
 		double bestDistance = Double.MAX_VALUE;
 		for (BlockPos pos : BlockPos.betweenClosed(center.offset(-4, -3, -4), center.offset(4, 3, 4))) {
-			if (!mc.level.getBlockState(pos).is(Blocks.LECTERN)) continue;
+			if (!mc.level.getBlockState(pos).is(job.block)) continue;
 			if (distance(mc.player, Vec3.atCenterOf(pos)) > REACH) continue;
 			double d = pos.distSqr(center);
 			if (d < bestDistance) {
@@ -261,11 +296,27 @@ public class TradeFinder {
 		return best;
 	}
 
-	private static int findInHotbar(LocalPlayer player, boolean axe) {
+	/** Pick the fastest hotbar tool. False if this block needs a tool we don't have. */
+	private static boolean selectTool(LocalPlayer player, BlockState state) {
 		Inventory inventory = player.getInventory();
+		int best = -1;
+		float bestSpeed = 1.0F;
 		for (int slot = 0; slot < 9; slot++) {
 			ItemStack stack = inventory.getItem(slot);
-			if (axe ? stack.is(ItemTags.AXES) : stack.is(Items.LECTERN)) return slot;
+			float speed = stack.getDestroySpeed(state);
+			if (state.requiresCorrectToolForDrops() && !stack.isCorrectToolForDrops(state)) continue;
+			if (speed > bestSpeed) {
+				bestSpeed = speed;
+				best = slot;
+			}
+		}
+		if (best >= 0) inventory.setSelectedSlot(best);
+		return best >= 0 || !state.requiresCorrectToolForDrops();
+	}
+
+	private static int stationSlot(LocalPlayer player) {
+		for (int slot = 0; slot < 9; slot++) {
+			if (player.getInventory().getItem(slot).is(job.block.asItem())) return slot;
 		}
 		return -1;
 	}
