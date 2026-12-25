@@ -3,9 +3,11 @@ package com.skullcrusherk.smpost;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.ConfirmScreen;
+import net.minecraft.client.gui.screens.LevelLoadingScreen;
 import net.minecraft.client.gui.screens.inventory.MerchantScreen;
 import net.minecraft.world.entity.npc.villager.Villager;
 import org.lwjgl.glfw.GLFW;
@@ -19,6 +21,15 @@ public class SMPostGameTest implements FabricClientGameTest {
 	public void runTest(ClientGameTestContext context) {
 		game = context;
 		context.getInput().resizeWindow(1280, 720);
+		// Test ticks run as fast as they can; give a slow machine time to generate the world.
+		ClientTickEvents.START_CLIENT_TICK.register(mc -> {
+			if (mc.level != null && !(mc.screen instanceof LevelLoadingScreen)) return;
+			try {
+				Thread.sleep(80);
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+		});
 		try (TestSingleplayerContext world = context.worldBuilder().create()) {
 			world.getClientWorld().waitForChunksRender();
 
