@@ -36,11 +36,6 @@ jobs:
         name: find screenshots
         run: mkdir -p shots && find . -path ./shots -prune -o -path '*screenshots*' -name '*.png' -exec cp {} shots/ \;
       - if: ${{ !cancelled() }}
-        name: print screenshots
-        run: |
-          sudo apt-get install -y imagemagick >/dev/null
-          for f in shots/*.png; do echo "IMG $(basename $f .png)"; convert "$f" -resize 960x -quality 70 jpg:- | base64 -w 3000; echo "ENDIMG"; done
-      - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
           name: Screenshots
