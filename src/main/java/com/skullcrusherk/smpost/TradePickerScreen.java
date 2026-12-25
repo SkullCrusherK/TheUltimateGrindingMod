@@ -31,7 +31,7 @@ public class TradePickerScreen extends MenuScreen {
 	protected void build() {
 		if (job != Job.LIBRARIAN) return;
 		String typed = search == null ? "" : search.getValue();
-		search = textBox(left, top, right - left - 182, "Search books");
+		search = textBox(left, top, narrow() ? right - left : right - left - 182, "Search books");
 		search.setValue(typed);
 		search.setResponder(text -> {
 			scrollToTop();
@@ -52,25 +52,31 @@ public class TradePickerScreen extends MenuScreen {
 		}
 
 		Config config = Config.get();
-		row(new FlatButton(right - 178, top, 58, 18, config.maxLevelOnly ? "Max level" : "Any level", () -> {
+		int bar = narrow() ? top + 22 : top;
+		row(new FlatButton(right - 178, bar, 58, 18, config.maxLevelOnly ? "Max level" : "Any level", () -> {
 			config.maxLevelOnly = !config.maxLevelOnly;
 			refresh();
 		}).hint("Only accept the highest level, or take any"));
-		row(new FlatButton(right - 116, top, 18, 18, "-", () -> price(-1)));
-		row(new FlatButton(right - 96, top, 76, 18, "Pay up to " + config.maxPrice, () -> { }).enabled(false).hint("The most emeralds you'll pay"));
-		row(new FlatButton(right - 18, top, 18, 18, "+", () -> price(1)));
+		row(new FlatButton(right - 116, bar, 18, 18, "-", () -> price(-1)));
+		row(new FlatButton(right - 96, bar, 76, 18, "Pay up to " + config.maxPrice, () -> { }).enabled(false).hint("The most emeralds you'll pay"));
+		row(new FlatButton(right - 18, bar, 18, 18, "+", () -> price(1)));
 
 		String query = search.getValue().toLowerCase(Locale.ROOT).trim();
 		List<String> goals = Checklists.get(minecraft).goals;
 		List<Holder<Enchantment>> books = Goals.books(minecraft).values().stream()
 				.filter(book -> Goals.name(book).toLowerCase(Locale.ROOT).contains(query))
 				.sorted(Comparator.comparing(book -> !needed(goals, book))).toList();
-		list(books, 2, top + 24, bottom, LINE, (book, x, y, cell) -> {
+		list(books, 2, bar + 24, bottom, LINE, (book, x, y, cell) -> {
 			int level = config.maxLevelOnly ? book.value().getMaxLevel() : 1;
 			String label = config.maxLevelOnly ? Enchantment.getFullname(book, level).getString() : Goals.name(book);
 			FlatButton button = new FlatButton(x, y, cell, LINE, label, () -> choose(book, level, label)).check(Checklists.has(minecraft, Goals.bookId(book)));
 			row(needed(goals, book) ? button.accent(section.color) : button);
 		});
+	}
+
+	/** No room for the search box and the options on one line. */
+	private boolean narrow() {
+		return right - left < 270;
 	}
 
 	private boolean needed(List<String> goals, Holder<Enchantment> book) {

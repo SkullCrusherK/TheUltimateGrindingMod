@@ -7,7 +7,7 @@ Points you to your next SMP goal. A client-side Fabric mod for Minecraft 1.21.11
 | Key | What it does |
 |---|---|
 | O | Open the SMPost menu |
-| V | Look at a new villager: choose its trade. During a search: stop it. |
+| V | Look at a new villager: choose its trade. While searching or brewing: stop. |
 | K | Search your chests |
 | H | Villager highlights on/off |
 | J | Hide or show everything SMPost draws on screen |
@@ -39,6 +39,16 @@ Every world and server keeps its own checklists.
 
 SMPost remembers what was in every chest, barrel, shulker box, hopper and dispenser you open, then lights up the
 ones with your item within 64 blocks. If someone else moves things, it won't know until you open that chest again.
+
+## Auto brewer
+
+Pick a potion and an amount (up to 30), and it shows what you need and how long it takes. Stand where you can reach
+your brewing stands, with everything in your inventory, and press Start. It uses up to 10 stands at once, skips
+stands that already have something in them, and stops if you walk away. Bring water bottles; it doesn't fill them.
+
+## Move things around
+
+General > Move and resize. Drag a piece to move it, scroll or drag its corner to resize it, right-click to reset it.
 
 ## Download
 

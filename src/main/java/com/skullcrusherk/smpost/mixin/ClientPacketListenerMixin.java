@@ -1,7 +1,9 @@
 package com.skullcrusherk.smpost.mixin;
 
+import com.skullcrusherk.smpost.Brewer;
 import com.skullcrusherk.smpost.RestockTracker;
 import com.skullcrusherk.smpost.TradeFinder;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.protocol.game.ClientboundMerchantOffersPacket;
 import net.minecraft.network.protocol.game.ClientboundOpenScreenPacket;
@@ -22,8 +24,9 @@ public class ClientPacketListenerMixin {
 
 	@Inject(method = "handleOpenScreen", cancellable = true, at = @At(value = "INVOKE",
 			target = "Lnet/minecraft/client/gui/screens/MenuScreens;create(Lnet/minecraft/world/inventory/MenuType;Lnet/minecraft/client/Minecraft;ILnet/minecraft/network/chat/Component;)V"))
-	private void smpost$hideTradeScreen(ClientboundOpenScreenPacket packet, CallbackInfo info) {
+	private void smpost$hideScreen(ClientboundOpenScreenPacket packet, CallbackInfo info) {
 		if (packet.getType() == MenuType.MERCHANT && TradeFinder.onOpenMerchant(packet.getContainerId())) info.cancel();
+		else if (packet.getType() == MenuType.BREWING_STAND && Brewer.onOpen(Minecraft.getInstance(), packet.getContainerId())) info.cancel();
 	}
 
 	@Inject(method = "handleMerchantOffers", at = @At("TAIL"))

@@ -99,6 +99,7 @@ public class SMPost implements ClientModInitializer {
 				ChestSearch.setQuery("");
 				Goals.clear();
 				TradeFinder.reset();
+				Brewer.reset();
 				return;
 			}
 			RestockTracker.tick(mc, lastVillager);
@@ -107,6 +108,7 @@ public class SMPost implements ClientModInitializer {
 			}
 			if (Config.get().cureTimer) CureTimer.tick(mc);
 			TradeFinder.tick(mc);
+			Brewer.tick(mc);
 			ChestMemory.tick(mc);
 			ChestSearch.tick(mc);
 		});
@@ -119,7 +121,9 @@ public class SMPost implements ClientModInitializer {
 
 	private static void onPickKey(Minecraft mc) {
 		if (mc.player == null) return;
-		if (TradeFinder.isRunning()) {
+		if (Brewer.isRunning()) {
+			Brewer.stop(mc, "Brewing stopped. Anything still brewing is in the stands.");
+		} else if (TradeFinder.isRunning()) {
 			TradeFinder.stop(mc, "Search stopped.");
 		} else if (mc.hitResult instanceof EntityHitResult hit && hit.getEntity() instanceof Villager villager
 				&& Job.ofFresh(villager) != null) {

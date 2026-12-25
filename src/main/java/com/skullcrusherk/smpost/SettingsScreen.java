@@ -45,6 +45,10 @@ public class SettingsScreen extends MenuScreen {
 
 	@Override
 	protected void open(Section next) {
+		if (next == Section.BREWING) {
+			super.open(next);
+			return;
+		}
 		section = next;
 		lastSection = next;
 		search.setValue("");
@@ -90,7 +94,7 @@ public class SettingsScreen extends MenuScreen {
 		add(all, Section.VILLAGERS, "Restock sound", "Plays when one restocks", config.restockSound, on -> config.restockSound = on);
 		add(all, Section.VILLAGERS, "Cure timer", "Counts down zombie villager cures", config.cureTimer, on -> config.cureTimer = on);
 		add(all, Section.VILLAGERS, "Duplicate warning", "Asks before finding a book twice", config.duplicateWarning, on -> config.duplicateWarning = on);
-		add(all, Section.VILLAGERS, "Reroll while tabbed out", "Keeps going, then flashes when done", config.rerollTabbedOut, on -> config.rerollTabbedOut = on);
+		add(all, Section.VILLAGERS, "Work while tabbed out", "Rerolls and brewing keep going", config.rerollTabbedOut, on -> config.rerollTabbedOut = on);
 
 		Checklists.World world = Checklists.get(minecraft);
 		long done = world.goals.stream().filter(goal -> Checklists.has(minecraft, goal)).count();
@@ -116,6 +120,9 @@ public class SettingsScreen extends MenuScreen {
 					refresh();
 				})));
 
+		all.add(new Setting(Section.BREWING, "Auto brewer", "Brews potions in up to 10 stands", null, null, "Open", () -> open(Section.BREWING)));
+
+		all.add(new Setting(Section.GENERAL, "Move and resize", "Put what's on screen where you want it", null, null, "Edit", () -> minecraft.setScreen(new HudEditorScreen(this))));
 		add(all, Section.GENERAL, "Show on screen", "Everything SMPost draws while you play. Key: " + SMPost.hudKeyName(), config.hud, on -> config.hud = on);
 		return all;
 	}

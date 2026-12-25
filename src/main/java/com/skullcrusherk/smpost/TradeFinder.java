@@ -98,6 +98,10 @@ public class TradeFinder {
 	}
 
 	private static void start(Minecraft mc, Villager target, Job targetJob, String name, Predicate<MerchantOffer> match) {
+		if (Brewer.isRunning()) {
+			SMPost.say(mc, "Stop the brewer first.");
+			return;
+		}
 		villager = target;
 		job = targetJob;
 		wanted = match;

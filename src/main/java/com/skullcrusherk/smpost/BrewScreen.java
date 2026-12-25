@@ -1,0 +1,194 @@
+package com.skullcrusherk.smpost;
+
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Predicate;
+
+/** Pick a potion and an amount, see what it takes, and start. */
+public class BrewScreen extends MenuScreen {
+	/** One line of the shopping list. Fuel is only a "maybe", since stands often have some already. */
+	private record Need(String name, int have, int need, boolean maybe) {
+		boolean met() {
+			return maybe || have >= need;
+		}
+	}
+
+	// Remembered while the game is open.
+	private static Brew brew = Brew.SWIFTNESS;
+	private static Brew.Power power = Brew.Power.NORMAL;
+	private static Brew.Form form = Brew.Form.DRINK;
+	private static int amount = 3;
+	private static int maxStands = Brewer.MAX_STANDS;
+
+	private int middle;
+	private List<Need> needs = List.of();
+	private int standsFound;
+	private String lastState = "";
+
+	public BrewScreen() {
+		super("Auto brewer", Section.BREWING, null);
+	}
+
+	private int batches() {
+		return amount / 3;
+	}
+
+	private int standsUsed() {
+		return Math.min(batches(), Math.min(maxStands, standsFound));
+	}
+
+	private List<Item> steps() {
+		return brew.steps(power, form);
+	}
+
+	private String potionName() {
+		String text = brew.label;
+		if (power == Brew.Power.LONGER) text = "long " + text;
+		if (power == Brew.Power.STRONGER) text = "strong " + text;
+		if (form != Brew.Form.DRINK) text = form.name().toLowerCase() + " " + text;
+		return text;
+	}
+
+	private int count(Predicate<ItemStack> wanted) {
+		Inventory inventory = minecraft.player.getInventory();
+		int total = 0;
+		for (int slot = 0; slot < 36; slot++) {
+			ItemStack stack = inventory.getItem(slot);
+			if (wanted.test(stack)) total += stack.getCount();
+		}
+		return total;
+	}
+
+	private void update() {
+		standsFound = Math.min(Brewer.MAX_STANDS, Brewer.standsInReach(minecraft).size());
+		List<Need> list = new ArrayList<>();
+		list.add(new Need("Water bottles", count(Brewer::isWater), amount, false));
+		Map<Item, Integer> items = new LinkedHashMap<>();
+		for (Item item : steps()) items.merge(item, batches(), Integer::sum);
+		items.forEach((item, need) -> list.add(new Need(new ItemStack(item).getHoverName().getString(), count(stack -> stack.is(item)), need, false)));
+		// One blaze powder lasts a stand 20 steps.
+		int spare = count(stack -> stack.is(Items.BLAZE_POWDER)) - items.getOrDefault(Items.BLAZE_POWDER, 0);
+		list.add(new Need("Fuel (blaze powder)", Math.max(0, spare), Math.max(1, standsUsed()), true));
+		needs = list;
+	}
+
+	private boolean ready() {
+		return standsFound > 0 && needs.stream().allMatch(Need::met);
+	}
+
+	@Override
+	public void tick() {
+		super.tick();
+		if (minecraft.player == null) return;
+		update();
+		String state = needs + " " + standsFound + " " + Brewer.isRunning();
+		if (!state.equals(lastState)) {
+			lastState = state;
+			refresh();
+		}
+	}
+
+	@Override
+	protected void buildRows() {
+		update();
+		middle = left + Math.min(130, (right - left) * 2 / 5);
+		list(List.of(Brew.values()), 1, left, middle - 8, top, bottom, 18, (choice, x, y, cell) -> {
+			FlatButton button = new FlatButton(x, y, cell, 18, choice.label, () -> {
+				brew = choice;
+				if (!brew.allows(power)) power = Brew.Power.NORMAL;
+				refresh();
+			}).left();
+			row(choice == brew ? button.accent(section.color) : button);
+		});
+
+		int third = (right - middle - GAP * 2) / 3;
+		int y = top;
+		for (Brew.Power each : Brew.Power.values()) {
+			String text = switch (each) {
+				case NORMAL -> "Normal";
+				case LONGER -> "Longer";
+				case STRONGER -> "Stronger";
+			};
+			FlatButton button = new FlatButton(middle + each.ordinal() * (third + GAP), y, third, 18, text, () -> {
+				power = each;
+				refresh();
+			}).enabled(brew.allows(each));
+			row(each == power ? button.accent(section.color) : button);
+		}
+		y += 21;
+		for (Brew.Form each : Brew.Form.values()) {
+			String text = switch (each) {
+				case DRINK -> "Drink";
+				case SPLASH -> "Splash";
+				case LINGERING -> "Lingering";
+			};
+			FlatButton button = new FlatButton(middle + each.ordinal() * (third + GAP), y, third, 18, text, () -> {
+				form = each;
+				refresh();
+			});
+			row(each == form ? button.accent(section.color) : button);
+		}
+		y += 21;
+		int half = (right - middle - GAP) / 2;
+		stepper(middle, y, half, amount + " potions", "How many to make, 3 at a time", () -> amount = Math.max(3, amount - 3), () -> amount = Math.min(Brewer.MAX_POTIONS, amount + 3));
+		stepper(middle + half + GAP, y, half, maxStands + (maxStands == 1 ? " stand" : " stands"), "The most stands to use at once",
+				() -> maxStands = Math.max(1, maxStands - 1), () -> maxStands = Math.min(Brewer.MAX_STANDS, maxStands + 1));
+
+		if (Brewer.isRunning()) {
+			row(new FlatButton(middle, bottom - 20, right - middle, 20, "Stop", () -> {
+				Brewer.stop(minecraft, "Brewing stopped. Anything still brewing is in the stands.");
+				refresh();
+			}));
+		} else {
+			row(new FlatButton(middle, bottom - 20, right - middle, 20, "Start", () -> {
+				minecraft.setScreen(null);
+				Brewer.start(minecraft, potionName(), steps(), batches(), maxStands);
+			}).accent(section.color).enabled(ready()));
+		}
+	}
+
+	private void stepper(int x, int y, int width, String text, String hint, Runnable less, Runnable more) {
+		row(new FlatButton(x, y, 16, 18, "-", () -> {
+			less.run();
+			refresh();
+		}));
+		row(new FlatButton(x + 18, y, width - 36, 18, text, () -> { }).enabled(false).hint(hint));
+		row(new FlatButton(x + width - 16, y, 16, 18, "+", () -> {
+			more.run();
+			refresh();
+		}));
+	}
+
+	@Override
+	public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+		super.render(graphics, mouseX, mouseY, delta);
+		int space = right - middle;
+		int y = top + 66;
+		if (Brewer.isRunning()) {
+			graphics.drawString(font, FlatButton.fit(font, Brewer.status(), space), middle, y, section.color);
+			return;
+		}
+
+		graphics.drawString(font, "You need:", middle, y, 0xFFA9ABB7);
+		y += 11;
+		for (Need need : needs) {
+			String amountText = need.maybe ? need.have > 0 ? "\u2714" : "if empty" : Math.min(need.have, 999) + "/" + need.need;
+			int color = need.maybe && need.have == 0 ? 0xFFFFD24A : need.met() ? 0xFF7FDB9A : 0xFFFF7B72;
+			graphics.drawString(font, FlatButton.fit(font, need.name, space - font.width(amountText) - 6), middle, y, color);
+			graphics.drawString(font, amountText, right - font.width(amountText), y, color);
+			y += 10;
+		}
+
+		String summary = standsFound == 0 ? "Stand near a brewing stand"
+				: "Takes about " + Brewer.clock(Brewer.seconds(steps().size(), batches(), standsUsed())) + " in " + standsUsed() + (standsUsed() == 1 ? " stand" : " stands");
+		graphics.drawString(font, FlatButton.fit(font, summary, space), middle, bottom - 32, standsFound == 0 ? 0xFFFF7B72 : 0xFFECECF1);
+	}
+}

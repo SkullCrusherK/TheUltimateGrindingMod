@@ -23,6 +23,7 @@ public abstract class MenuScreen extends Screen {
 		VILLAGERS("Villagers", 0xFF5CC8FF),
 		CHECKLISTS("Checklists", 0xFFFFD24A),
 		CHESTS("Chests", 0xFFFF9F2E),
+		BREWING("Brewing", 0xFFB98CFF),
 		GENERAL("General", 0xFF8FD14F);
 
 		final String label;
@@ -55,6 +56,7 @@ public abstract class MenuScreen extends Screen {
 	private int scrollMax;
 	private int scrollFrom;
 	private int scrollTo;
+	private int scrollRight;
 
 	private String notice = "";
 	private long noticeUntil;
@@ -77,8 +79,10 @@ public abstract class MenuScreen extends Screen {
 
 	@Override
 	protected void init() {
-		int panelWidth = Math.min(width - 12, 440);
-		int panelHeight = Math.min(height - 12, 290);
+		// Everything here is in GUI-scale units, so text follows the GUI scale. The window itself takes about
+		// the same share of the screen at any scale, and always fits.
+		int panelWidth = Math.min(width - 12, Math.clamp(width * 72L / 100, 400, 600));
+		int panelHeight = Math.min(height - 12, Math.clamp(height * 78L / 100, 240, 440));
 		panelX = (width - panelWidth) / 2;
 		panelY = (height - panelHeight) / 2;
 		sideWidth = panelWidth < 360 ? 82 : 100;
@@ -118,19 +122,24 @@ public abstract class MenuScreen extends Screen {
 
 	/** Lay items out between two heights. Whatever doesn't fit can be scrolled to. */
 	protected <T> void list(List<T> items, int columns, int from, int to, int cellHeight, Cell<T> cell) {
+		list(items, columns, left, right, from, to, cellHeight, cell);
+	}
+
+	protected <T> void list(List<T> items, int columns, int fromX, int toX, int from, int to, int cellHeight, Cell<T> cell) {
 		int pitch = cellHeight + GAP;
 		int visible = Math.max(1, (to - from + GAP) / pitch);
 		int lines = (items.size() + columns - 1) / columns;
 		scrollMax = Math.max(0, lines - visible);
 		scroll = Math.clamp(scroll, 0, scrollMax);
 		scrollFrom = from;
+		scrollRight = toX;
 		scrollTo = from + visible * pitch - GAP;
 
-		int space = right - left - (scrollMax > 0 ? 8 : 0);
+		int space = toX - fromX - (scrollMax > 0 ? 8 : 0);
 		int cellWidth = (space - GAP * (columns - 1)) / columns;
 		for (int i = scroll * columns; i < Math.min(items.size(), (scroll + visible) * columns); i++) {
 			int spot = i - scroll * columns;
-			cell.place(items.get(i), left + spot % columns * (cellWidth + GAP), from + spot / columns * pitch, cellWidth);
+			cell.place(items.get(i), fromX + spot % columns * (cellWidth + GAP), from + spot / columns * pitch, cellWidth);
 		}
 	}
 
@@ -182,7 +191,7 @@ public abstract class MenuScreen extends Screen {
 	}
 
 	protected void open(Section next) {
-		minecraft.setScreen(new SettingsScreen(next));
+		minecraft.setScreen(next == Section.BREWING ? new BrewScreen() : new SettingsScreen(next));
 	}
 
 	@Override
@@ -206,8 +215,8 @@ public abstract class MenuScreen extends Screen {
 			int track = scrollTo - scrollFrom;
 			int bar = Math.max(12, track / (scrollMax + 1));
 			int y = scrollFrom + (track - bar) * scroll / scrollMax;
-			graphics.fill(right - 3, scrollFrom, right, scrollTo, 0xFF26272E);
-			graphics.fill(right - 3, y, right, y + bar, 0xFF7E808C);
+			graphics.fill(scrollRight - 3, scrollFrom, scrollRight, scrollTo, 0xFF26272E);
+			graphics.fill(scrollRight - 3, y, scrollRight, y + bar, 0xFF7E808C);
 		}
 		if (System.currentTimeMillis() < noticeUntil) {
 			int middle = (left + right) / 2;

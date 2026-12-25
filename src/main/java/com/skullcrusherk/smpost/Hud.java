@@ -8,126 +8,203 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-/** Everything drawn on screen while playing, stacked down the left side. */
+/**
+ * Everything drawn on screen while playing. Each piece can be moved and resized in the editor; pieces that
+ * haven't been moved stack up in the top left.
+ */
 public class Hud {
-	private static final int X = 6;
 	private static final int LINE = 11;
+	private static final int PAD = 3;
+	private static final int STACK_GAP = 4;
 	private static final int WHITE = 0xFFFFFFFF;
 	private static final int GREEN = 0xFF55FF55;
 	private static final int BACKGROUND = 0x70101420;
 
-	private static int y;
+	/** Where the player put a piece: its distance from the nearest edges, and its size. */
+	public static class Place {
+		public boolean fromRight;
+		public boolean fromBottom;
+		public int x;
+		public int y;
+		public float scale = 1.0F;
+	}
 
-	private record Line(String text, boolean done) { }
+	private record Part(String text, int color) { }
 
-	private record Panel(String title, int color, List<Line> lines) { }
+	private record Line(List<Part> parts) {
+		static Line of(String text, int color) {
+			return new Line(List.of(new Part(text, color)));
+		}
+
+		int width(Minecraft mc) {
+			return parts.stream().mapToInt(part -> mc.font.width(part.text)).sum();
+		}
+	}
+
+	/** One movable piece. */
+	public record Element(String id, String name, List<Line> lines) {
+		int width(Minecraft mc) {
+			return lines.stream().mapToInt(line -> line.width(mc)).max().orElse(0) + PAD * 2;
+		}
+
+		int height() {
+			return lines.size() * LINE + PAD;
+		}
+
+		/** Shorten a long list so it fits. */
+		Element fit(int maxLines) {
+			if (lines.size() <= maxLines || maxLines < 2) return this;
+			List<Line> shown = new ArrayList<>(lines.subList(0, maxLines - 1));
+			shown.add(Line.of("+" + (lines.size() - shown.size()) + " more", 0xFFB9C1DC));
+			return new Element(id, name, shown);
+		}
+	}
+
+	/** A piece with its spot on screen worked out. Width and height include its scale. */
+	public record Placed(Element element, int x, int y, int width, int height, float scale) {
+		boolean contains(double px, double py) {
+			return px >= x && px < x + width && py >= y && py < y + height;
+		}
+	}
 
 	public static void render(GuiGraphics graphics, DeltaTracker delta) {
 		Minecraft mc = Minecraft.getInstance();
-		if (!Config.get().hud || mc.options.hideGui || mc.level == null || mc.player == null) return;
-
-		y = 6;
-		if (TradeFinder.isRunning()) line(graphics, mc, TradeFinder.status(), 0xFF5CC8FF);
-		if (ChestSearch.isActive()) line(graphics, mc, ChestSearch.status(), 0xFFFFC73A);
-		if (Config.get().cureTimer) {
-			for (String text : CureTimer.lines(mc)) line(graphics, mc, text, 0xFFFF9A6B);
-		}
-		if (Config.get().restockCounts) restocks(graphics, mc);
-
-		List<Panel> panels = new ArrayList<>();
-		Checklists.World world = Checklists.get(mc);
-		if (Config.get().villagerShown && !world.goals.isEmpty()) {
-			add(panels, "Villagers", Config.get().villagerView, 0xFF5CC8FF,
-					Goals.sorted(world.goals).stream().map(goal -> new Line(Goals.label(mc, goal), Checklists.has(mc, goal))).toList());
-		}
-		for (Checklists.CustomList list : world.lists) {
-			if (!list.shown) continue;
-			add(panels, list.name, list.view, 0xFFFFD24A, list.items.stream().map(item -> new Line(item.text, item.done)).toList());
-		}
-		panels(graphics, mc, panels);
+		if (!Config.get().hud || mc.options.hideGui || mc.level == null || mc.player == null || mc.screen instanceof HudEditorScreen) return;
+		for (Placed placed : layout(mc, graphics.guiWidth(), graphics.guiHeight(), false)) draw(graphics, mc, placed);
 	}
 
-	private static void add(List<Panel> panels, String name, Checklists.View view, int color, List<Line> all) {
-		long done = all.stream().filter(Line::done).count();
-		List<Line> shown = view == Checklists.View.LEFT ? all.stream().filter(line -> !line.done()).toList() : all;
-		if (shown.isEmpty() && !all.isEmpty()) shown = List.of(new Line("All done!", true));
-		panels.add(new Panel(name + " " + done + "/" + all.size(), color, shown));
-	}
-
-	/** Share the free height between the lists, so a long one can't push the others off screen. */
-	private static void panels(GuiGraphics graphics, Minecraft mc, List<Panel> panels) {
-		int room = graphics.guiHeight() - 50 - y;
-		for (int i = 0; i < panels.size(); i++) {
-			Panel panel = panels.get(i);
-			int laterNeeds = 0;
-			for (Panel later : panels.subList(i + 1, panels.size())) laterNeeds += height(later.lines().size());
-			int share = Math.max(room / (panels.size() - i), room - laterNeeds);
-			int fits = (share - height(0)) / LINE;
-			if (fits < 1) return;
-
-			List<String> texts = new ArrayList<>();
-			List<Integer> colors = new ArrayList<>();
-			texts.add(panel.title());
-			colors.add(panel.color());
-			boolean cut = panel.lines().size() > fits;
-			int count = cut ? fits - 1 : panel.lines().size();
-			for (Line line : panel.lines().subList(0, count)) {
-				texts.add((line.done() ? "\u2714 " : "- ") + line.text());
-				colors.add(line.done() ? GREEN : WHITE);
-			}
-			if (cut) {
-				texts.add("+" + (panel.lines().size() - count) + " more");
-				colors.add(0xFFB9C1DC);
-			}
-
-			y += 4;
-			int width = texts.stream().mapToInt(mc.font::width).max().orElse(0);
-			graphics.fill(X - 3, y - 2, X + width + 3, y + LINE * texts.size() - 2, BACKGROUND);
-			for (int t = 0; t < texts.size(); t++) {
-				graphics.drawString(mc.font, texts.get(t), X, y, colors.get(t));
-				y += LINE;
-			}
-			room -= 4 + LINE * texts.size();
-		}
-	}
-
-	/** Height of a list with its title and the gap above it. */
-	private static int height(int lines) {
-		return 4 + LINE * (lines + 1);
-	}
-
-	private static void line(GuiGraphics graphics, Minecraft mc, String text, int color) {
-		graphics.fill(X - 3, y - 2, X + mc.font.width(text) + 3, y + LINE - 2, BACKGROUND);
-		graphics.drawString(mc.font, text, X, y, color);
-		y += LINE;
-	}
-
-	private static void restocks(GuiGraphics graphics, Minecraft mc) {
-		for (Map.Entry<String, int[]> job : RestockTracker.summary(mc).entrySet()) {
-			int start = X;
-			String name = job.getKey() + ": ";
-			int width = mc.font.width(name);
-			String[] parts = new String[3];
-			for (RestockTracker.Stock stock : RestockTracker.Stock.values()) {
-				int count = job.getValue()[stock.ordinal()];
-				if (count == 0) continue;
-				parts[stock.ordinal()] = count + switch (stock) {
-					case READY -> " ready ";
-					case SOLD_OUT -> " out ";
-					case MAYBE -> " maybe ";
-				};
-				width += mc.font.width(parts[stock.ordinal()]);
-			}
-			graphics.fill(X - 3, y - 2, X + width, y + LINE - 2, BACKGROUND);
-			graphics.drawString(mc.font, name, start, y, WHITE);
-			start += mc.font.width(name);
-			for (RestockTracker.Stock stock : RestockTracker.Stock.values()) {
-				String part = parts[stock.ordinal()];
-				if (part == null) continue;
-				graphics.drawString(mc.font, part, start, y, 0xFF000000 | stock.color);
-				start += mc.font.width(part);
+	static void draw(GuiGraphics graphics, Minecraft mc, Placed placed) {
+		Element element = placed.element;
+		graphics.pose().pushMatrix();
+		graphics.pose().translate(placed.x, placed.y);
+		graphics.pose().scale(placed.scale, placed.scale);
+		graphics.fill(0, 0, element.width(mc), element.height(), BACKGROUND);
+		int y = PAD - 1;
+		for (Line line : element.lines) {
+			int x = PAD;
+			for (Part part : line.parts) {
+				graphics.drawString(mc.font, part.text, x, y, part.color);
+				x += mc.font.width(part.text);
 			}
 			y += LINE;
 		}
+		graphics.pose().popMatrix();
+	}
+
+	/** Work out where everything goes. The editor also shows examples of pieces that are empty right now. */
+	static List<Placed> layout(Minecraft mc, int screenWidth, int screenHeight, boolean examples) {
+		Map<String, Place> places = Config.get().hudPlaces;
+		List<Placed> result = new ArrayList<>();
+		List<Element> stacked = new ArrayList<>();
+		for (Element element : elements(mc, examples)) {
+			Place place = places.get(element.id);
+			if (place == null) {
+				stacked.add(element);
+				continue;
+			}
+			Element fitted = element.fit((int) ((screenHeight / place.scale - PAD) / LINE));
+			int width = Math.round(fitted.width(mc) * place.scale);
+			int height = Math.round(fitted.height() * place.scale);
+			int x = place.fromRight ? screenWidth - place.x - width : place.x;
+			int y = place.fromBottom ? screenHeight - place.y - height : place.y;
+			result.add(new Placed(fitted, Math.clamp(x, 0, Math.max(0, screenWidth - width)), Math.clamp(y, 0, Math.max(0, screenHeight - height)), width, height, place.scale));
+		}
+
+		// Share the free height, so a long list can't push the others off screen.
+		int y = 4;
+		int room = screenHeight - 50 - y;
+		for (int i = 0; i < stacked.size(); i++) {
+			int laterNeeds = 0;
+			for (Element later : stacked.subList(i + 1, stacked.size())) laterNeeds += later.height() + STACK_GAP;
+			int share = Math.max(room / (stacked.size() - i), room - laterNeeds);
+			int lines = (share - STACK_GAP - PAD) / LINE;
+			if (lines < 1) break;
+			Element fitted = stacked.get(i).fit(lines);
+			if (fitted.lines.size() > lines) continue;
+			result.add(new Placed(fitted, 3, y, fitted.width(mc), fitted.height(), 1.0F));
+			y += fitted.height() + STACK_GAP;
+			room -= fitted.height() + STACK_GAP;
+		}
+		return result;
+	}
+
+	private static List<Element> elements(Minecraft mc, boolean examples) {
+		Config config = Config.get();
+		List<Element> all = new ArrayList<>();
+		if (TradeFinder.isRunning()) add(all, "finder", "Trade finder", TradeFinder.status(), 0xFF5CC8FF);
+		else if (examples) add(all, "finder", "Trade finder", "Finding Mending | rolls: 12", 0xFF5CC8FF);
+
+		if (Brewer.isRunning()) add(all, "brewer", "Auto brewer", Brewer.status(), 0xFFC79BFF);
+		else if (examples) add(all, "brewer", "Auto brewer", "Brewing Swiftness: 3/9, about 0:42 left", 0xFFC79BFF);
+
+		if (ChestSearch.isActive()) add(all, "chests", "Chest search", ChestSearch.status(), 0xFFFFC73A);
+		else if (examples && config.chestSearch) add(all, "chests", "Chest search", "\"diamond\": 3 chests, 128 items", 0xFFFFC73A);
+
+		if (config.cureTimer) {
+			List<String> cures = CureTimer.lines(mc);
+			if (cures.isEmpty() && examples) cures = List.of("Curing: 1:20 to 3:20");
+			if (!cures.isEmpty()) all.add(new Element("cures", "Cure timer", cures.stream().map(text -> Line.of(text, 0xFFFF9A6B)).toList()));
+		}
+		if (config.restockCounts) {
+			List<Line> restocks = restocks(mc);
+			if (restocks.isEmpty() && examples) {
+				restocks = List.of(new Line(List.of(new Part("Fletcher: ", WHITE), new Part("3 ready ", 0xFF55FF55), new Part("1 out ", 0xFFFF5555))));
+			}
+			if (!restocks.isEmpty()) all.add(new Element("restocks", "Restock counts", restocks));
+		}
+
+		Checklists.World world = Checklists.get(mc);
+		if (config.villagerShown && !world.goals.isEmpty()) {
+			List<Checklists.Item> items = Goals.sorted(world.goals).stream().map(goal -> item(Goals.label(mc, goal), Checklists.has(mc, goal))).toList();
+			all.add(checklist("villagers", "Villagers", config.villagerView, 0xFF5CC8FF, items));
+		} else if (config.villagerShown && examples) {
+			all.add(checklist("villagers", "Villagers", Checklists.View.ALL, 0xFF5CC8FF, List.of(item("Fletcher", true), item("Mending", false))));
+		}
+		for (Checklists.CustomList list : world.lists) {
+			if (list.shown) all.add(checklist("list:" + list.name, list.name, list.view, 0xFFFFD24A, list.items));
+		}
+		return all;
+	}
+
+	private static void add(List<Element> all, String id, String name, String text, int color) {
+		all.add(new Element(id, name, List.of(Line.of(text, color))));
+	}
+
+	private static Checklists.Item item(String text, boolean done) {
+		Checklists.Item item = new Checklists.Item();
+		item.text = text;
+		item.done = done;
+		return item;
+	}
+
+	private static Element checklist(String id, String name, Checklists.View view, int color, List<Checklists.Item> items) {
+		long done = items.stream().filter(item -> item.done).count();
+		List<Line> lines = new ArrayList<>();
+		lines.add(Line.of(name + " " + done + "/" + items.size(), color));
+		if (view == Checklists.View.LEFT && done == items.size() && !items.isEmpty()) lines.add(Line.of("\u2714 All done!", GREEN));
+		for (Checklists.Item item : items) {
+			if (item.done && view == Checklists.View.LEFT) continue;
+			lines.add(Line.of((item.done ? "\u2714 " : "- ") + item.text, item.done ? GREEN : WHITE));
+		}
+		return new Element(id, name, lines);
+	}
+
+	private static List<Line> restocks(Minecraft mc) {
+		List<Line> lines = new ArrayList<>();
+		for (Map.Entry<String, int[]> job : RestockTracker.summary(mc).entrySet()) {
+			List<Part> parts = new ArrayList<>();
+			parts.add(new Part(job.getKey() + ": ", WHITE));
+			for (RestockTracker.Stock stock : RestockTracker.Stock.values()) {
+				int count = job.getValue()[stock.ordinal()];
+				if (count == 0) continue;
+				parts.add(new Part(count + switch (stock) {
+					case READY -> " ready ";
+					case SOLD_OUT -> " out ";
+					case MAYBE -> " maybe ";
+				}, 0xFF000000 | stock.color));
+			}
+			lines.add(new Line(parts));
+		}
+		return lines;
 	}
 }

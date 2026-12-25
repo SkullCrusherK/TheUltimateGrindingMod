@@ -6,6 +6,8 @@ import net.fabricmc.loader.api.FabricLoader;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.Map;
 
 /** Settings, saved to config/smpost.json. */
 public class Config {
@@ -30,8 +32,10 @@ public class Config {
 	public Checklists.View villagerView = Checklists.View.LEFT;
 	/** Remember what's in opened chests and show the search bar. */
 	public boolean chestSearch = true;
-	/** Keep the trade finder going while the game isn't the active window. */
+	/** Keep the trade finder and brewer going while the game isn't the active window. */
 	public boolean rerollTabbedOut = true;
+	/** Where on-screen pieces were moved to, by id. */
+	public Map<String, Hud.Place> hudPlaces = new HashMap<>();
 	/** Last choices in the trade picker. */
 	public boolean maxLevelOnly = true;
 	public int maxPrice = 64;
@@ -58,6 +62,7 @@ public class Config {
 		} catch (Exception e) {
 			SMPost.LOGGER.warn("Could not read {}, using defaults", path, e);
 		}
+		if (instance.hudPlaces == null) instance.hudPlaces = new HashMap<>();
 		if (instance.villagerView == null) {
 			// Older versions had "Off" as a view.
 			instance.villagerView = Checklists.View.LEFT;
