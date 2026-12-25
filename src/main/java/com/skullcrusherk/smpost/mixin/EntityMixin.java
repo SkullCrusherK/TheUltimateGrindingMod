@@ -1,6 +1,6 @@
-package com.skullcrusherk.grindkit.mixin;
+package com.skullcrusherk.smpost.mixin;
 
-import com.skullcrusherk.grindkit.RestockTracker;
+import com.skullcrusherk.smpost.RestockTracker;
 import net.minecraft.world.entity.Entity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(Entity.class)
 public class EntityMixin {
 	@Inject(method = "getTeamColor", at = @At("HEAD"), cancellable = true)
-	private void grindkit$stockColor(CallbackInfoReturnable<Integer> info) {
+	private void smpost$stockColor(CallbackInfoReturnable<Integer> info) {
 		Entity self = (Entity) (Object) this;
 		if (!self.level().isClientSide()) return;
 		RestockTracker.Stock stock = RestockTracker.highlightFor(self);

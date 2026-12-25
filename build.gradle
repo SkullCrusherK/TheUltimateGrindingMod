@@ -21,3 +21,14 @@ tasks.withType(JavaCompile).configureEach {
 	it.options.release = 21
 	it.options.encoding = 'UTF-8'
 }
+
+// Plays the real game and checks the menus: ./gradlew runClientGameTest
+fabricApi {
+	configureTests {
+		createSourceSet = true
+		modId = "smpost-test"
+		enableGameTests = false
+		enableClientGameTests = true
+		eula = true
+	}
+}

@@ -1,7 +1,7 @@
-package com.skullcrusherk.grindkit.mixin;
+package com.skullcrusherk.smpost.mixin;
 
-import com.skullcrusherk.grindkit.RestockTracker;
-import com.skullcrusherk.grindkit.TradeFinder;
+import com.skullcrusherk.smpost.RestockTracker;
+import com.skullcrusherk.smpost.TradeFinder;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.protocol.game.ClientboundMerchantOffersPacket;
 import net.minecraft.network.protocol.game.ClientboundOpenScreenPacket;
@@ -16,18 +16,18 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(ClientPacketListener.class)
 public class ClientPacketListenerMixin {
 	@Inject(method = "handleSoundEvent", at = @At("TAIL"))
-	private void grindkit$sound(ClientboundSoundPacket packet, CallbackInfo info) {
+	private void smpost$sound(ClientboundSoundPacket packet, CallbackInfo info) {
 		RestockTracker.onSound(packet);
 	}
 
 	@Inject(method = "handleOpenScreen", cancellable = true, at = @At(value = "INVOKE",
 			target = "Lnet/minecraft/client/gui/screens/MenuScreens;create(Lnet/minecraft/world/inventory/MenuType;Lnet/minecraft/client/Minecraft;ILnet/minecraft/network/chat/Component;)V"))
-	private void grindkit$hideTradeScreen(ClientboundOpenScreenPacket packet, CallbackInfo info) {
+	private void smpost$hideTradeScreen(ClientboundOpenScreenPacket packet, CallbackInfo info) {
 		if (packet.getType() == MenuType.MERCHANT && TradeFinder.onOpenMerchant(packet.getContainerId())) info.cancel();
 	}
 
 	@Inject(method = "handleMerchantOffers", at = @At("TAIL"))
-	private void grindkit$offers(ClientboundMerchantOffersPacket packet, CallbackInfo info) {
+	private void smpost$offers(ClientboundMerchantOffersPacket packet, CallbackInfo info) {
 		TradeFinder.onOffers(packet);
 	}
 }

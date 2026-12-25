@@ -1,4 +1,4 @@
-package com.skullcrusherk.grindkit;
+package com.skullcrusherk.smpost;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.sounds.SoundEvents;
@@ -64,7 +64,7 @@ public class CureTimer {
 			for (Vec3 pos : villagers) {
 				if (pos.distanceToSqr(cure.pos) < 2.25) {
 					mc.player.playSound(SoundEvents.PLAYER_LEVELUP, 1.0F, 1.0F);
-					GrindKit.say(mc, "A villager finished curing!");
+					SMPost.say(mc, "A villager finished curing!");
 					return true;
 				}
 			}

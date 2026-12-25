@@ -1,0 +1,60 @@
+package com.skullcrusherk.smpost;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import net.fabricmc.loader.api.FabricLoader;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+/** Settings, saved to config/smpost.json. */
+public class Config {
+	public boolean hud = true;
+	public boolean highlight = true;
+	/** How far away (in blocks) villagers are highlighted. */
+	public int highlightRange = 48;
+	public boolean restockCounts = true;
+	public boolean restockSound = true;
+	public boolean cureTimer = true;
+	/** Check off villagers when their trades are opened. */
+	public boolean autoCheck = true;
+	public boolean duplicateWarning = true;
+	/** How the villager checklist shows on screen. */
+	public Checklists.View villagerView = Checklists.View.LEFT;
+	/** Last choices in the trade picker. */
+	public boolean maxLevelOnly = true;
+	public int maxPrice = 64;
+
+	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+	private static Config instance = new Config();
+
+	public static Config get() {
+		return instance;
+	}
+
+	private static Path file(String name) {
+		return FabricLoader.getInstance().getConfigDir().resolve(name);
+	}
+
+	public static void load() {
+		// Settings from when the mod was called GrindKit carry over.
+		Path path = Files.exists(file("smpost.json")) ? file("smpost.json") : file("grindkit.json");
+		try {
+			if (Files.exists(path)) {
+				Config read = GSON.fromJson(Files.readString(path), Config.class);
+				if (read != null) instance = read;
+			}
+		} catch (Exception e) {
+			SMPost.LOGGER.warn("Could not read {}, using defaults", path, e);
+		}
+		if (instance.villagerView == null) instance.villagerView = Checklists.View.LEFT;
+	}
+
+	public static void save() {
+		try {
+			Files.writeString(file("smpost.json"), GSON.toJson(instance));
+		} catch (Exception e) {
+			SMPost.LOGGER.warn("Could not save smpost.json", e);
+		}
+	}
+}

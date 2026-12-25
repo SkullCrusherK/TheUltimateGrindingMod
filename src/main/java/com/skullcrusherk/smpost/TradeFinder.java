@@ -1,4 +1,4 @@
-package com.skullcrusherk.grindkit;
+package com.skullcrusherk.smpost;
 
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import net.minecraft.client.Minecraft;
@@ -71,14 +71,15 @@ public class TradeFinder {
 		wantedName = name;
 		lectern = findLectern(mc);
 		if (lectern == null) {
-			GrindKit.say(mc, "No lectern in reach. Stand where you can reach both it and the librarian.");
+			SMPost.say(mc, "No lectern in reach. Stand where you can reach both it and the librarian.");
 			return;
 		}
 		rolls = 0;
 		tries = 0;
 		startHealth = mc.player.getHealth();
 		RestockTracker.forget(villager.getUUID());
-		GrindKit.say(mc, "Looking for " + wantedName + ". Stay still; press the trade key again to stop.");
+		Checklists.forget(mc, villager);
+		SMPost.say(mc, "Looking for " + wantedName + ". Stay still; press the trade key again to stop.");
 		go(Step.CHECK);
 	}
 
@@ -86,7 +87,7 @@ public class TradeFinder {
 		boolean breaking = isBreaking();
 		reset();
 		if (breaking && mc.gameMode != null) mc.gameMode.stopDestroyBlock();
-		GrindKit.say(mc, why);
+		SMPost.say(mc, why);
 	}
 
 	public static void reset() {

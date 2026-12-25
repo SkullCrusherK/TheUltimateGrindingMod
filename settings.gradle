@@ -9,4 +9,4 @@ pluginManagement {
 	}
 }
 
-rootProject.name = 'grindkit'
+rootProject.name = 'smpost'

@@ -1,4 +1,4 @@
-package com.skullcrusherk.grindkit;
+package com.skullcrusherk.smpost;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
@@ -17,24 +17,28 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
+import net.minecraft.world.inventory.MerchantMenu;
 import net.minecraft.world.phys.EntityHitResult;
 import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /** Entry point: registers keys, events and the HUD, and passes ticks on to each feature. */
-public class GrindKit implements ClientModInitializer {
-	public static final Logger LOGGER = LoggerFactory.getLogger("grindkit");
+public class SMPost implements ClientModInitializer {
+	public static final Logger LOGGER = LoggerFactory.getLogger("smpost");
 
 	/** The villager the player last right-clicked, so we know whose trade screen is open. */
 	private static Villager lastVillager;
+	private static KeyMapping menuKey;
+	private static KeyMapping pickKey;
 
 	@Override
 	public void onInitializeClient() {
 		Config.load();
 
-		KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("grindkit", "main"));
-		KeyMapping pickKey = key("pick", GLFW.GLFW_KEY_V, category);
+		KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("smpost", "main"));
+		menuKey = key("menu", GLFW.GLFW_KEY_O, category);
+		pickKey = key("pick", GLFW.GLFW_KEY_V, category);
 		KeyMapping highlightKey = key("highlight", GLFW.GLFW_KEY_H, category);
 		KeyMapping hudKey = key("hud", GLFW.GLFW_KEY_J, category);
 
@@ -55,9 +59,12 @@ public class GrindKit implements ClientModInitializer {
 			}
 		});
 
-		HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("grindkit", "hud"), Hud::render);
+		HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("smpost", "hud"), Hud::render);
 
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+			while (menuKey.consumeClick()) {
+				if (mc.player != null) mc.setScreen(new GrindingScreen());
+			}
 			while (pickKey.consumeClick()) onPickKey(mc);
 			while (highlightKey.consumeClick()) {
 				Config.get().highlight = !Config.get().highlight;
@@ -73,18 +80,23 @@ public class GrindKit implements ClientModInitializer {
 				lastVillager = null;
 				RestockTracker.onDisconnect();
 				CureTimer.clear();
+				Checklists.onDisconnect();
+				Goals.clear();
 				TradeFinder.reset();
 				return;
 			}
 			RestockTracker.tick(mc, lastVillager);
-			CureTimer.tick(mc);
+			if (lastVillager != null && mc.player.containerMenu instanceof MerchantMenu menu) {
+				Checklists.onTrades(mc, lastVillager, menu.getOffers());
+			}
+			if (Config.get().cureTimer) CureTimer.tick(mc);
 			TradeFinder.tick(mc);
 		});
 	}
 
 	private static KeyMapping key(String name, int code, KeyMapping.Category category) {
 		return KeyBindingHelper.registerKeyBinding(
-				new KeyMapping("key.grindkit." + name, InputConstants.Type.KEYSYM, code, category));
+				new KeyMapping("key.smpost." + name, InputConstants.Type.KEYSYM, code, category));
 	}
 
 	private static void onPickKey(Minecraft mc) {
@@ -99,6 +111,10 @@ public class GrindKit implements ClientModInitializer {
 		}
 	}
 
+	static String pickKeyName() {
+		return pickKey.getTranslatedKeyMessage().getString();
+	}
+
 	/** Only level 1 librarians can still change their trades. */
 	static boolean isFreshLibrarian(Villager villager) {
 		return villager.getVillagerData().profession().is(VillagerProfession.LIBRARIAN)
@@ -106,6 +122,6 @@ public class GrindKit implements ClientModInitializer {
 	}
 
 	static void say(Minecraft mc, String text) {
-		if (mc.player != null) mc.player.displayClientMessage(Component.literal("[GrindKit] " + text), false);
+		if (mc.player != null) mc.player.displayClientMessage(Component.literal("[SMPost] " + text), false);
 	}
 }

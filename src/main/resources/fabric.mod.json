@@ -1,20 +1,24 @@
 {
 	"schemaVersion": 1,
-	"id": "grindkit",
+	"id": "smpost",
 	"version": "${version}",
-	"name": "GrindKit",
-	"description": "SMP grinding tools: villager restock highlights, librarian trade picker, cure timer.",
+	"name": "SMPost",
+	"description": "Points you to your next SMP goal: villager restocks, trade finder, cure timer and checklists.",
 	"authors": ["Skullcrusherk"],
 	"license": "CC0-1.0",
+	"icon": "assets/smpost/icon.png",
 	"environment": "client",
 	"entrypoints": {
-		"client": ["com.skullcrusherk.grindkit.GrindKit"]
+		"client": ["com.skullcrusherk.smpost.SMPost"]
 	},
-	"mixins": ["grindkit.mixins.json"],
+	"mixins": ["smpost.mixins.json"],
 	"depends": {
 		"fabricloader": ">=0.18.0",
 		"minecraft": "~1.21.11",
 		"java": ">=21",
 		"fabric-api": "*"
+	},
+	"breaks": {
+		"grindkit": "*"
 	}
 }

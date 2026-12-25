@@ -1,4 +1,4 @@
-package com.skullcrusherk.grindkit;
+package com.skullcrusherk.smpost;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
