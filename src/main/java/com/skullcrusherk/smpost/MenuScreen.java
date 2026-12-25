@@ -105,7 +105,8 @@ public abstract class MenuScreen extends Screen {
 	}
 
 	/** Lay items out in columns between two heights, one page at a time. */
-	protected <T> void list(List<T> items, int columns, int from, int to, Cell<T> cell) {
+	protected <T> void list(List<T> items, int maxColumns, int from, int to, Cell<T> cell) {
+		int columns = Math.max(1, Math.min(maxColumns, (right - left + GAP) / (112 + GAP)));
 		int perPage = Math.max(1, (to - from + GAP) / ROW) * columns;
 		pages = Math.max(1, (items.size() + perPage - 1) / perPage);
 		page = Math.clamp(page, 0, pages - 1);
@@ -183,6 +184,10 @@ public abstract class MenuScreen extends Screen {
 		graphics.fill(left - 8, top - 6, right + 8, top - 4, tab.color);
 		graphics.blit(RenderPipelines.GUI_TEXTURED, LOGO, left, top - 32, 0, 0, 24, 24, 24, 24);
 		super.render(graphics, mouseX, mouseY, delta);
+		// Vanilla hides a box's hint while you're typing in it, which leaves an empty black box.
+		if (getFocused() instanceof EditBox box && box.getValue().isEmpty()) {
+			graphics.drawString(font, box.getMessage().getString(), box.getX() + 10, box.getY() + 6, 0xFF7C86A8);
+		}
 	}
 
 	@Override

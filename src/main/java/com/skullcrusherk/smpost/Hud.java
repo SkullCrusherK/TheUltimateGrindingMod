@@ -4,6 +4,7 @@ import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -19,6 +20,8 @@ public class Hud {
 
 	private record Line(String text, boolean done) { }
 
+	private record Panel(String title, int color, List<Line> lines) { }
+
 	public static void render(GuiGraphics graphics, DeltaTracker delta) {
 		Minecraft mc = Minecraft.getInstance();
 		if (!Config.get().hud || mc.options.hideGui || mc.level == null || mc.player == null) return;
@@ -30,14 +33,66 @@ public class Hud {
 		}
 		if (Config.get().restockCounts) restocks(graphics, mc);
 
+		List<Panel> panels = new ArrayList<>();
 		Checklists.World world = Checklists.get(mc);
 		if (!world.goals.isEmpty()) {
-			List<Line> lines = world.goals.stream().map(goal -> new Line(Goals.label(mc, goal), Checklists.has(mc, goal))).toList();
-			checklist(graphics, mc, "Villagers", Config.get().villagerView, lines, 0xFF5CC8FF);
+			add(panels, "Villagers", Config.get().villagerView, 0xFF5CC8FF,
+					world.goals.stream().map(goal -> new Line(Goals.label(mc, goal), Checklists.has(mc, goal))).toList());
 		}
 		for (Checklists.CustomList list : world.lists) {
-			checklist(graphics, mc, list.name, list.view, list.items.stream().map(item -> new Line(item.text, item.done)).toList(), 0xFFFFD24A);
+			add(panels, list.name, list.view, 0xFFFFD24A, list.items.stream().map(item -> new Line(item.text, item.done)).toList());
 		}
+		panels(graphics, mc, panels);
+	}
+
+	private static void add(List<Panel> panels, String name, Checklists.View view, int color, List<Line> all) {
+		if (view == Checklists.View.OFF) return;
+		long done = all.stream().filter(Line::done).count();
+		List<Line> shown = view == Checklists.View.LEFT ? all.stream().filter(line -> !line.done()).toList() : all;
+		if (shown.isEmpty() && !all.isEmpty()) shown = List.of(new Line("All done!", true));
+		panels.add(new Panel(name + " " + done + "/" + all.size(), color, shown));
+	}
+
+	/** Share the free height between the lists, so a long one can't push the others off screen. */
+	private static void panels(GuiGraphics graphics, Minecraft mc, List<Panel> panels) {
+		int room = graphics.guiHeight() - 50 - y;
+		for (int i = 0; i < panels.size(); i++) {
+			Panel panel = panels.get(i);
+			int laterNeeds = 0;
+			for (Panel later : panels.subList(i + 1, panels.size())) laterNeeds += height(later.lines().size());
+			int share = Math.max(room / (panels.size() - i), room - laterNeeds);
+			int fits = (share - height(0)) / LINE;
+			if (fits < 1) return;
+
+			List<String> texts = new ArrayList<>();
+			List<Integer> colors = new ArrayList<>();
+			texts.add(panel.title());
+			colors.add(panel.color());
+			boolean cut = panel.lines().size() > fits;
+			int count = cut ? fits - 1 : panel.lines().size();
+			for (Line line : panel.lines().subList(0, count)) {
+				texts.add((line.done() ? "\u2714 " : "- ") + line.text());
+				colors.add(line.done() ? GREEN : WHITE);
+			}
+			if (cut) {
+				texts.add("+" + (panel.lines().size() - count) + " more");
+				colors.add(0xFFB9C1DC);
+			}
+
+			y += 4;
+			int width = texts.stream().mapToInt(mc.font::width).max().orElse(0);
+			graphics.fill(X - 3, y - 2, X + width + 3, y + LINE * texts.size() - 2, BACKGROUND);
+			for (int t = 0; t < texts.size(); t++) {
+				graphics.drawString(mc.font, texts.get(t), X, y, colors.get(t));
+				y += LINE;
+			}
+			room -= 4 + LINE * texts.size();
+		}
+	}
+
+	/** Height of a list with its title and the gap above it. */
+	private static int height(int lines) {
+		return 4 + LINE * (lines + 1);
 	}
 
 	private static void line(GuiGraphics graphics, Minecraft mc, String text, int color) {
@@ -72,28 +127,6 @@ public class Hud {
 				start += mc.font.width(part);
 			}
 			y += LINE;
-		}
-	}
-
-	private static void checklist(GuiGraphics graphics, Minecraft mc, String title, Checklists.View view, List<Line> all, int color) {
-		if (view == Checklists.View.OFF) return;
-		int bottom = graphics.guiHeight() - 50;
-		if (y + 4 + LINE * 2 > bottom) return;
-
-		y += 4;
-		long done = all.stream().filter(Line::done).count();
-		line(graphics, mc, title + " " + done + "/" + all.size(), color);
-
-		List<Line> shown = view == Checklists.View.LEFT ? all.stream().filter(item -> !item.done()).toList() : all;
-		if (shown.isEmpty() && !all.isEmpty()) line(graphics, mc, "\u2714 All done!", GREEN);
-		for (int i = 0; i < shown.size(); i++) {
-			int rest = shown.size() - i;
-			if (rest > 1 && y + LINE * 2 > bottom) {
-				line(graphics, mc, "+" + rest + " more", 0xFFB9C1DC);
-				return;
-			}
-			Line item = shown.get(i);
-			line(graphics, mc, (item.done() ? "\u2714 " : "- ") + item.text(), item.done() ? GREEN : WHITE);
 		}
 	}
 }

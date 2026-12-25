@@ -85,6 +85,9 @@ public class SMPostGameTest implements FabricClientGameTest {
 			click("Mending");
 			context.waitForScreen(ConfirmScreen.class);
 			shot("8-duplicate");
+			click("No");
+			context.waitForScreen(TradePickerScreen.class);
+			shot("8b-picker-search");
 			context.setScreen(() -> null);
 
 			// The player's own lists.

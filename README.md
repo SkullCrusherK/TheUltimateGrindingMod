@@ -1,56 +1,37 @@
-# GrindKit 0.1.0
+# SMPost
 
-Client-side Fabric mod for Minecraft 1.21.11. Nothing to install on the server.
+Points you to your next SMP goal. A client-side Fabric mod for Minecraft 1.21.11, so nothing goes on the server.
 
 ## Keys (change them in Options > Controls)
 
 | Key | What it does |
 |---|---|
-| V | Look at a novice librarian: choose a trade. During a search: stop it. |
+| O | Open the SMPost menu |
+| V | Look at a new librarian: choose its book. During a search: stop it. |
 | H | Villager highlights on/off |
-| J | HUD on/off |
+| J | Hide or show everything SMPost draws on screen |
 
-## Restock highlights
+## Grinding
 
-Open a villager once and GrindKit starts tracking it.
+- **Restock highlights:** open a villager once to track it. Red is sold out, green is restocked, and yellow
+  may have restocked while you were too far away to hear it (about 16 blocks).
+- **Trade picker:** breaks and replaces the lectern until the book you chose shows up. Use a level 1 librarian
+  nobody has traded with, stand close, and keep a spare lectern in your offhand. Trade once to lock it in.
+- **Villager checklist:** start from Barebones, Maxed or Ultra, or edit your own. Opening a villager checks it
+  off. If a villager dies, click it in the list to uncheck it.
+- **Cure timer:** shows the possible range, because the server keeps the exact time secret.
 
-- **Red:** at least one trade is sold out
-- **Green:** nothing is sold out
-- **Yellow:** it was sold out, but may have restocked while you were out of earshot
+## Misc
 
-Villagers restock at most twice a day, and need to reach their workstation. GrindKit hears that
-happen within about 16 blocks. Opening the villager always corrects the color.
+- **Your own checklists** for farms, builds or anything else.
 
-## Choosing a librarian trade
+Every world and server keeps its own checklists.
 
-1. Use a level 1 librarian that nobody has traded with, in the daytime.
-2. Stand within about 3 blocks of it, with its lectern in reach too.
-3. Keep a spare lectern in your offhand, and an axe in your hotbar.
-4. Press V while looking at it, or click "Choose trade..." in its trade screen.
-5. Pick a book and stay still. When it says "Got it!", trade once to lock it in.
+## Download
 
-## Cure timer
+Open the Actions tab, click the newest green run, download **SMPost** at the bottom, and unzip it. Put the jar
+in your `mods` folder with Fabric API, and delete the old GrindKit jar if you have one.
 
-Starts by itself near a curing zombie villager. The server keeps the exact time secret, so it shows
-the possible range.
+## Build it yourself
 
-## Settings
-
-`config/grindkit.json` in your Minecraft folder. `highlightRange` is in blocks.
-
-## Get the jar from GitHub
-
-Open the Actions tab, click the newest green run, and download **Artifacts** at the bottom. Unzip it to get
-the jar.
-
-## Or build it yourself
-
-1. Install JDK 25 (adoptium.net).
-2. Open a terminal in this folder.
-3. Mac/Linux: `sh gradlew build`   Windows: `gradlew.bat build`
-4. The mod is `build/libs/grindkit-0.1.0.jar` (not the one ending in `-sources`, if there is one).
-
-## Install
-
-1. Install Fabric Loader for 1.21.11 (fabricmc.net/use).
-2. Put `grindkit-0.1.0.jar` and Fabric API for 1.21.11 in your `mods` folder.
+Install JDK 25, then run `sh gradlew build` (Windows: `gradlew.bat build`). The jar lands in `build/libs`.

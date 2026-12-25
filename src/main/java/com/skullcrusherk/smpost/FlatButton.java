@@ -30,7 +30,7 @@ public class FlatButton extends AbstractButton {
 	public FlatButton check(boolean checked) {
 		kind = Kind.CHECK;
 		on = checked;
-		if (Minecraft.getInstance().font.width(getMessage()) > width - 25) hint(getMessage().getString());
+		if (Minecraft.getInstance().font.width(getMessage()) > width - 22) hint(getMessage().getString());
 		return this;
 	}
 
@@ -70,7 +70,7 @@ public class FlatButton extends AbstractButton {
 		int textY = y + 6;
 		switch (kind) {
 			case PLAIN -> {
-				String text = font.plainSubstrByWidth(getMessage().getString(), width - 6);
+				String text = fit(font, width - 6);
 				graphics.drawString(font, text, x + (width - font.width(text)) / 2, textY, textColor);
 			}
 			case CHECK -> {
@@ -84,15 +84,20 @@ public class FlatButton extends AbstractButton {
 				} else {
 					graphics.fill(x + 6, y + 6, x + 14, y + 14, 0xFF161B2E);
 				}
-				graphics.drawString(font, font.plainSubstrByWidth(getMessage().getString(), width - 23), x + 19, textY, on ? 0xFF8FE3A3 : textColor);
+				graphics.drawString(font, fit(font, width - 22), x + 19, textY, on ? 0xFF8FE3A3 : textColor);
 			}
 			case SWITCH -> {
-				graphics.drawString(font, font.plainSubstrByWidth(getMessage().getString(), width - 36), x + 6, textY, textColor);
+				graphics.drawString(font, fit(font, width - 36), x + 6, textY, textColor);
 				String state = on ? "ON" : "OFF";
 				graphics.fill(x + width - 28, y + 4, x + width - 4, y + 16, on ? 0xFF2E8F4B : 0xFF4A5272);
 				graphics.drawString(font, state, x + width - 16 - font.width(state) / 2, textY, 0xFFFFFFFF);
 			}
 		}
+	}
+
+	private String fit(Font font, int space) {
+		String text = getMessage().getString();
+		return font.width(text) <= space ? text : font.plainSubstrByWidth(text, space - font.width("..")).trim() + "..";
 	}
 
 	@Override

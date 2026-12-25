@@ -22,7 +22,7 @@ public class TradePickerScreen extends MenuScreen {
 	@Override
 	protected void build() {
 		String typed = search == null ? "" : search.getValue();
-		search = textBox(left, top, right - left - 208, "Search...");
+		search = textBox(left, top, right - left - 208, "Search books");
 		search.setValue(typed);
 		search.setResponder(text -> {
 			firstPage();
@@ -39,7 +39,7 @@ public class TradePickerScreen extends MenuScreen {
 			refresh();
 		}).hint("Only accept the highest level, or take any"));
 		row(new FlatButton(right - 128, top, 20, "-", () -> price(-1)));
-		row(new FlatButton(right - 104, top, 80, "Max $: " + config.maxPrice, () -> { }).enabled(false).hint("The most emeralds you'll pay"));
+		row(new FlatButton(right - 104, top, 80, "Pay up to " + config.maxPrice, () -> { }).enabled(false).hint("The most emeralds you'll pay"));
 		row(new FlatButton(right - 20, top, 20, "+", () -> price(1)));
 
 		String query = search.getValue().toLowerCase(Locale.ROOT).trim();
