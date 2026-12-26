@@ -57,6 +57,7 @@ public class AutoAnvil {
 	// What's in the inventory.
 	private static List<Integer> gear = List.of();
 	private static int gearSlot = -1;
+	private static boolean wasInAnvil;
 	private static List<Holder<Enchantment>> enchantments = List.of();
 	private static List<Integer> bookSlots = List.of();
 	private static List<Offer> offers = List.of();
@@ -98,6 +99,7 @@ public class AutoAnvil {
 		widgets.clear();
 		seen = 0;
 		gearSlot = -1;
+		wasInAnvil = false;
 		turnedOff.clear();
 		preferred.clear();
 		finish();
@@ -173,8 +175,11 @@ public class AutoAnvil {
 
 		int before = gearSlot;
 		int held = FIRST_SLOT + 27 + mc.player.getInventory().getSelectedSlot();
-		if (gear.contains(0)) gearSlot = 0;
+		// Putting something in the anvil picks it, but the player can still pick another one after that.
+		boolean inAnvil = gear.contains(0);
+		if (inAnvil && !wasInAnvil) gearSlot = 0;
 		else if (!gear.contains(gearSlot)) gearSlot = gear.contains(held) ? held : gear.isEmpty() ? -1 : gear.getFirst();
+		wasInAnvil = inAnvil;
 		if (gearSlot != before) {
 			turnedOff.clear();
 			preferred.clear();
