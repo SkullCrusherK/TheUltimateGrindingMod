@@ -158,8 +158,8 @@ public class Hud {
 		if (Brewer.isRunning()) add(all, "brewer", "Auto brewer", Brewer.status(), 0xFFC79BFF);
 		else if (examples) add(all, "brewer", "Auto brewer", "Brewing Swiftness: 3/9, about 0:42 left", 0xFFC79BFF);
 
-		if (ChestSearch.isActive()) add(all, "chests", "Chest search", ChestSearch.status(), 0xFFFFC73A);
-		else if (examples && config.chestSearch) add(all, "chests", "Chest search", "\"diamond\": 3 chests, 128 items", 0xFFFFC73A);
+		if (ChestSearch.isActive()) add(all, "chests", "Search", ChestSearch.status(), 0xFFFFC73A);
+		else if (examples && config.chestSearch) add(all, "chests", "Search", "\"diamond\": 3 chests, 128 items", 0xFFFFC73A);
 
 		if (config.cureTimer) {
 			List<String> cures = CureTimer.lines(mc);

@@ -39,7 +39,6 @@ public class AutoAnvil {
 	static final int COLOR = 0xFF9DB8D9;
 	private static final int RESULT = 2;
 	private static final int FIRST_SLOT = 3;
-	private static final int ROW = 15;
 	/** Which enchantment to start with when two can't go together. */
 	private static final List<String> FAVORITES = List.of("sharpness", "protection", "fortune", "mending", "depth_strider", "loyalty", "density", "multishot");
 
@@ -66,9 +65,13 @@ public class AutoAnvil {
 	private static AnvilPlan.Node plan;
 	private static List<Integer> planBooks = List.of();
 
-	// What the player clicked, by enchantment id.
-	private static final Set<String> turnedOff = new HashSet<>();
-	private static final Set<String> preferred = new HashSet<>();
+	/** Enchantments that had to be left out because the anvil would refuse the price. */
+	private static List<Offer> leftOut = List.of();
+
+	private static final String FORTUNE = "minecraft:fortune";
+	private static final String SILK_TOUCH = "minecraft:silk_touch";
+	/** What to use when there are books for both. */
+	private static boolean wantSilkTouch;
 
 	private static Phase phase = Phase.IDLE;
 	private static List<AnvilPlan.Node> steps = List.of();
@@ -100,8 +103,6 @@ public class AutoAnvil {
 		seen = 0;
 		gearSlot = -1;
 		wasInAnvil = false;
-		turnedOff.clear();
-		preferred.clear();
 		finish();
 	}
 
@@ -173,17 +174,12 @@ public class AutoAnvil {
 		}
 		gear = found;
 
-		int before = gearSlot;
 		int held = FIRST_SLOT + 27 + mc.player.getInventory().getSelectedSlot();
 		// Putting something in the anvil picks it, but the player can still pick another one after that.
 		boolean inAnvil = gear.contains(0);
 		if (inAnvil && !wasInAnvil) gearSlot = 0;
 		else if (!gear.contains(gearSlot)) gearSlot = gear.contains(held) ? held : gear.isEmpty() ? -1 : gear.getFirst();
 		wasInAnvil = inAnvil;
-		if (gearSlot != before) {
-			turnedOff.clear();
-			preferred.clear();
-		}
 		makePlan(books);
 	}
 
@@ -210,6 +206,7 @@ public class AutoAnvil {
 	private static void makePlan(List<Integer> allBooks) {
 		plan = null;
 		offers = List.of();
+		leftOut = List.of();
 		chosen.clear();
 		if (gearSlot < 0) return;
 		ItemStack item = at(gearSlot);
@@ -243,30 +240,57 @@ public class AutoAnvil {
 		}
 		offers = list;
 
-		List<Offer> order = list.stream().filter(offer -> !turnedOff.contains(offer.id)).sorted(Comparator.comparingInt(AutoAnvil::priority)).toList();
-		for (Offer offer : order) {
-			if (clashWith(offer) != null) continue;
+		List<Offer> order = new ArrayList<>(list.stream().sorted(Comparator.comparingInt(AutoAnvil::priority)).toList());
+		for (Offer offer : List.copyOf(order)) {
+			if (clashes(offer)) {
+				order.remove(offer);
+				continue;
+			}
 			chosen.add(offer.index);
-			// Leave off whatever would need too many books at once.
-			if (pickBooks(base, books).size() > AnvilPlan.MAX_BOOKS) chosen.remove(offer.index);
 		}
-		if (chosen.isEmpty()) return;
-		planBooks = pickBooks(base, books);
+		// Everything goes on if it can. If the anvil would refuse, leave out as little as possible.
+		List<Offer> dropped = new ArrayList<>();
+		while (!tryPlan(base, books) && !order.isEmpty()) {
+			Offer without = null;
+			for (Offer offer : order.reversed()) {
+				chosen.remove(offer.index);
+				if (tryPlan(base, books)) {
+					without = offer;
+					break;
+				}
+				chosen.add(offer.index);
+			}
+			boolean solved = without != null;
+			if (!solved) without = order.getLast();
+			chosen.remove(without.index);
+			order.remove(without);
+			dropped.add(without);
+			if (solved) break;
+		}
+		leftOut = dropped;
+	}
+
+	private static boolean tryPlan(AnvilPlan.Piece base, List<AnvilPlan.Piece> books) {
+		plan = null;
+		if (chosen.isEmpty()) return false;
+		planBooks = AnvilPlan.pick(base, books, goal(base));
 		plan = AnvilPlan.cheapest(rules, base, planBooks.stream().map(books::get).toList(), goal(base));
+		return plan != null;
 	}
 
 	private static int priority(Offer offer) {
-		if (preferred.contains(offer.id)) return -1;
+		if (wantSilkTouch && offer.id.equals(SILK_TOUCH)) return -1;
 		int favorite = FAVORITES.indexOf(offer.id.substring(offer.id.indexOf(':') + 1));
 		return favorite < 0 ? FAVORITES.size() : favorite;
 	}
 
-	/** A chosen enchantment that can't go with this one. */
-	private static Offer clashWith(Offer offer) {
-		for (Offer other : offers) {
-			if (chosen.contains(other.index) && rules.clash()[offer.index][other.index]) return other;
-		}
-		return null;
+	private static boolean clashes(Offer offer) {
+		return offers.stream().anyMatch(other -> chosen.contains(other.index) && rules.clash()[offer.index][other.index]);
+	}
+
+	/** Whether there are books for both Fortune and Silk Touch, so the player gets to choose. */
+	private static boolean canChoose() {
+		return offers.stream().anyMatch(offer -> offer.id.equals(FORTUNE)) && offers.stream().anyMatch(offer -> offer.id.equals(SILK_TOUCH));
 	}
 
 	private static int[] goal(AnvilPlan.Piece base) {
@@ -275,25 +299,6 @@ public class AutoAnvil {
 			if (chosen.contains(offer.index)) goal[offer.index] = offer.level;
 		}
 		return goal;
-	}
-
-	private static List<Integer> pickBooks(AnvilPlan.Piece base, List<AnvilPlan.Piece> books) {
-		return AnvilPlan.pick(base, books, goal(base));
-	}
-
-	private static void toggle(Offer offer) {
-		if (chosen.contains(offer.index)) {
-			turnedOff.add(offer.id);
-			preferred.remove(offer.id);
-		} else {
-			turnedOff.remove(offer.id);
-			preferred.add(offer.id);
-			for (Offer other : offers) {
-				if (rules.clash()[offer.index][other.index]) preferred.remove(other.id);
-			}
-		}
-		seen = 0;
-		dirty = true;
 	}
 
 	// Doing it
@@ -431,51 +436,60 @@ public class AutoAnvil {
 			line(mc, text, colors, inside, "Combining " + Math.min(step + 1, Math.max(1, steps.size())) + " of " + Math.max(1, steps.size()), COLOR);
 		} else if (gear.isEmpty()) {
 			line(mc, text, colors, inside, "Put a tool or armor and its enchanted books in your inventory.", 0xFFA9ABB7);
-		} else if (chosen.isEmpty()) {
-			line(mc, text, colors, inside, "Pick an enchantment", 0xFFA9ABB7);
 		} else if (plan == null) {
-			line(mc, text, colors, inside, "Too expensive. Try unchecking one.", 0xFFFF7B72);
+			line(mc, text, colors, inside, "This item is too expensive for the anvil.", 0xFFFF7B72);
 		} else {
 			line(mc, text, colors, inside, "Levels needed: " + total, 0xFFFFFFFF);
 			if (!free) line(mc, text, colors, inside, "You have " + mc.player.experienceLevel, enough ? 0xFF7FDB9A : 0xFFFF7B72);
+			line(mc, text, colors, inside, "Adds " + names(offers.stream().filter(offer -> chosen.contains(offer.index)).toList()), 0xFFA9ABB7);
+			if (!leftOut.isEmpty()) line(mc, text, colors, inside, "Too expensive to add " + names(leftOut), 0xFFFFD24A);
 		}
 
-		boolean list = !running && !gear.isEmpty();
-		int fixed = 20 + (list ? 26 : 0) + text.size() * 10 + 6 + (gear.isEmpty() && !running ? 0 : 24);
-		int rows = list ? Math.min(offers.size(), Math.max(1, (screen.height - 16 - fixed) / ROW)) : 0;
-		int height = fixed + rows * ROW;
+		// One button for each kind of gear, plus one for anything else here that has books, like a bow.
+		int perRow = Math.max(1, (inside + 2) / 22);
+		List<Integer> others = gear.stream().filter(slot -> GearType.of(at(slot)) == null).toList();
+		int icons = running ? 0 : GearType.values().length + others.size();
+		int iconRows = (icons + perRow - 1) / perRow;
+		boolean choice = !running && canChoose();
+		boolean button = running || !gear.isEmpty();
+		int height = 20 + iconRows * 22 + (choice ? 22 : 0) + 4 + text.size() * 10 + 4 + (button ? 24 : 0);
 		int y = Math.max(8, Math.min((screen.height - 166) / 2, screen.height - 8 - height));
 		Panel panel = new Panel(x, y, width, height, text, colors);
 		widgets.add(panel);
 
 		int line = y + 20;
-		if (list) {
-			int shown = Math.min(gear.size(), (inside + 2) / 22);
-			for (int i = 0; i < shown; i++) {
-				int slot = gear.get(i);
-				ItemStack stack = at(slot);
-				if (slot == gearSlot) panel.outlineX = x + 6 + i * 22;
-				widgets.add(new IconButton(x + 6 + i * 22, line, 20, 20, stack, stack.getHoverName().getString(), () -> {
-					if (gearSlot == slot) return;
-					gearSlot = slot;
-					turnedOff.clear();
-					preferred.clear();
-					seen = 0;
-					dirty = true;
-				}));
+		for (int i = 0; i < icons; i++) {
+			int iconX = x + 6 + i % perRow * 22;
+			int iconY = line + i / perRow * 22;
+			GearType type = i < GearType.values().length ? GearType.values()[i] : null;
+			List<Integer> slots = type == null ? List.of(others.get(i - GearType.values().length)) : gear.stream().filter(slot -> GearType.of(at(slot)) == type).toList();
+			if (slots.isEmpty()) {
+				boolean owned = menu.slots.stream().anyMatch(slot -> slot.index != RESULT && type.matches(slot.getItem()));
+				widgets.add(new IconButton(iconX, iconY, 20, 20, new ItemStack(type.icon), owned ? "No books for your " + type.label() : "No " + type.label() + " in your inventory", () -> { }).dimmed());
+				continue;
 			}
-			panel.outlineY = line;
-			line += 26;
-			for (Offer offer : offers.subList(0, rows)) {
-				boolean on = chosen.contains(offer.index);
-				FlatButton row = new FlatButton(x + 6, line, inside, ROW - 1, offer.label, () -> toggle(offer)).check(on);
-				Offer clash = on ? null : clashWith(offer);
-				if (clash != null) row.hint(offer.label + " can't go with " + clash.label);
-				widgets.add(row);
-				line += ROW;
+			int current = slots.indexOf(gearSlot);
+			if (current >= 0) {
+				panel.outlineX = iconX;
+				panel.outlineY = iconY;
 			}
+			ItemStack shown = at(slots.get(Math.max(0, current)));
+			int next = slots.get((current + 1) % slots.size());
+			widgets.add(new IconButton(iconX, iconY, 20, 20, shown, shown.getHoverName().getString() + (slots.size() > 1 ? " (click to switch between " + slots.size() + ")" : ""), () -> {
+				gearSlot = next;
+				dirty = true;
+			}));
 		}
-		panel.textY = line + 2;
+		line += iconRows * 22;
+		if (choice) {
+			int half = (inside - 4) / 2;
+			FlatButton fortune = new FlatButton(x + 6, line + 1, half, 18, "Fortune", () -> chooseSilkTouch(false));
+			FlatButton silkTouch = new FlatButton(x + 10 + half, line + 1, half, 18, "Silk Touch", () -> chooseSilkTouch(true));
+			widgets.add(wantSilkTouch ? fortune : fortune.accent(COLOR));
+			widgets.add(wantSilkTouch ? silkTouch.accent(COLOR) : silkTouch);
+			line += 22;
+		}
+		panel.textY = line + 4;
 		if (running) {
 			widgets.add(new FlatButton(x + 6, y + height - 24, inside, 18, "Stop", () -> stop(mc, "Combining stopped.")));
 		} else if (!gear.isEmpty()) {
@@ -483,6 +497,15 @@ public class AutoAnvil {
 			widgets.add(new FlatButton(x + 6, y + height - 24, inside, 18, "Combine", () -> start(mc)).accent(COLOR).enabled(plan != null && enough && !busy));
 		}
 		buttons.addAll(widgets);
+	}
+
+	private static void chooseSilkTouch(boolean want) {
+		wantSilkTouch = want;
+		dirty = true;
+	}
+
+	private static String names(List<Offer> list) {
+		return String.join(", ", list.stream().map(Offer::label).toList());
 	}
 
 	private static void line(Minecraft mc, List<FormattedCharSequence> text, List<Integer> colors, int width, String words, int color) {

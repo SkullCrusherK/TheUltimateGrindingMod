@@ -100,14 +100,20 @@ public class SettingsScreen extends MenuScreen {
 		all.add(new Setting(Section.CHECKLISTS, "New checklist", "For farms, builds or anything else", null, null, "Create", () -> minecraft.setScreen(new NewListScreen(this))));
 		add(all, Section.CHECKLISTS, "Check off by itself", "Marks a villager when you open it", config.autoCheck, on -> config.autoCheck = on);
 
-		all.add(new Setting(Section.CHESTS, "Chest search", "Press " + SMPost.searchKeyName() + ", or use the bar in your inventory", config.chestSearch,
+		all.add(new Setting(Section.CHESTS, "Chest and villager search", "Press " + SMPost.searchKeyName() + ", or use the bar in your inventory", config.chestSearch,
 				on -> config.chestSearch = on, "Search", () -> {
 					if (config.chestSearch) minecraft.setScreen(new ChestSearchScreen());
-					else notice("Turn chest search on first");
+					else notice("Turn search on first");
 				}));
 		all.add(new Setting(Section.CHESTS, "Remembered chests", ChestMemory.count(minecraft) + " in this world", null, null, "Forget",
 				() -> confirm("Forget every chest here?", "You'd need to open them again to search them.", () -> {
 					ChestMemory.forgetAll(minecraft);
+					refresh();
+				})));
+
+		all.add(new Setting(Section.CHESTS, "Remembered villagers", VillagerMemory.count(minecraft) + " in this world", null, null, "Forget",
+				() -> confirm("Forget every villager here?", "You'd need to open them again to search them.", () -> {
+					VillagerMemory.forgetAll(minecraft);
 					refresh();
 				})));
 

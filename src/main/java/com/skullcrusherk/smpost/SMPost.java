@@ -78,7 +78,7 @@ public class SMPost implements ClientModInitializer {
 			while (searchKey.consumeClick()) {
 				if (mc.player == null) continue;
 				if (Config.get().chestSearch) mc.setScreen(new ChestSearchScreen());
-				else say(mc, "Chest search is off. Turn it on in the SMPost menu.");
+				else say(mc, "Search is off. Turn it on in the SMPost menu.");
 			}
 			while (pickKey.consumeClick()) onPickKey(mc);
 			while (highlightKey.consumeClick()) {
@@ -97,6 +97,7 @@ public class SMPost implements ClientModInitializer {
 				CureTimer.clear();
 				Checklists.onDisconnect();
 				ChestMemory.onDisconnect();
+				VillagerMemory.onDisconnect();
 				ChestSearch.setQuery("");
 				Goals.clear();
 				TradeFinder.reset();
@@ -107,6 +108,7 @@ public class SMPost implements ClientModInitializer {
 			RestockTracker.tick(mc, lastVillager);
 			if (lastVillager != null && mc.player.containerMenu instanceof MerchantMenu menu) {
 				Checklists.onTrades(mc, lastVillager, menu.getOffers());
+				if (mc.level.getGameTime() % 10 == 0) VillagerMemory.record(mc, lastVillager, menu.getOffers());
 			}
 			if (Config.get().cureTimer) CureTimer.tick(mc);
 			TradeFinder.tick(mc);

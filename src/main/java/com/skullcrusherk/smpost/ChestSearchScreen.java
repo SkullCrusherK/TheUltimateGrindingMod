@@ -6,12 +6,12 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 
-/** Just the search bar over the game, so you can watch chests light up as you type. */
+/** Just the search bar over the game, so you can watch things light up as you type. */
 public class ChestSearchScreen extends Screen {
 	private EditBox box;
 
 	public ChestSearchScreen() {
-		super(Component.literal("Search your chests"));
+		super(Component.literal("Search chests and villagers"));
 	}
 
 	@Override
@@ -41,7 +41,7 @@ public class ChestSearchScreen extends Screen {
 	@Override
 	public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
 		super.render(graphics, mouseX, mouseY, delta);
-		String text = ChestSearch.isActive() ? ChestSearch.result() : "Finds items in chests you've opened";
+		String text = ChestSearch.isActive() ? ChestSearch.result() : "Finds items in chests and villagers you've opened";
 		graphics.fill(width / 2 - font.width(text) / 2 - 4, height - 38, width / 2 + font.width(text) / 2 + 4, height - 25, 0xA0101115);
 		graphics.drawCenteredString(font, text, width / 2, height - 35, 0xFFFFC73A);
 	}

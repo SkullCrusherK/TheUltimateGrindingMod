@@ -28,7 +28,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/** Finds an item in the chests we remember and lights them up through walls. */
+/** Finds an item in the chests and villagers we remember, and lights them up through walls. */
 public class ChestSearch {
 	private static final int RANGE = 64;
 	private static final int COLOR = 0xFFC73A;
@@ -66,9 +66,13 @@ public class ChestSearch {
 			case LOOSE -> "In your ender chest";
 			case IN_SHULKER -> "In a shulker box in your ender chest";
 		};
-		if (found.isEmpty()) return ender == Ender.NO ? "Not in any chest you've opened nearby" : enderText;
+		String villagers = VillagerMemory.result();
+		if (found.isEmpty()) {
+			if (ender == Ender.NO) return villagers.isEmpty() ? "Not in any chest or villager you've opened nearby" : villagers;
+			return villagers.isEmpty() ? enderText : villagers + ". " + enderText;
+		}
 		if (ender != Ender.NO) enderText = ". Also " + enderText.substring(0, 1).toLowerCase(Locale.ROOT) + enderText.substring(1);
-		return found.size() + (found.size() == 1 ? " chest, " : " chests, ") + items + (items == 1 ? " item" : " items") + enderText;
+		return found.size() + (found.size() == 1 ? " chest, " : " chests, ") + items + (items == 1 ? " item" : " items") + (villagers.isEmpty() ? "" : ". " + villagers) + enderText;
 	}
 
 	public static String status() {
@@ -79,6 +83,7 @@ public class ChestSearch {
 		if (!isActive()) {
 			found = new ArrayList<>();
 			ender = Ender.NO;
+			VillagerMemory.clearSearch();
 			return;
 		}
 		if (!dirty && mc.level.getGameTime() % 10 != 0) return;
@@ -108,6 +113,7 @@ public class ChestSearch {
 		}
 		found = boxes;
 		ender = findEnder(mc, wanted);
+		VillagerMemory.search(mc, wanted);
 		items = total;
 		if (!gone.isEmpty()) {
 			gone.forEach(chests::remove);
@@ -153,6 +159,9 @@ public class ChestSearch {
 		for (AABB box : found) {
 			Gizmos.cuboid(box.inflate(0.01), GizmoStyle.strokeAndFill(0xFF000000 | COLOR, 3.0F, 0x48000000 | COLOR)).setAlwaysOnTop();
 		}
+		for (AABB box : VillagerMemory.distant()) {
+			Gizmos.cuboid(box, GizmoStyle.strokeAndFill(0xFF000000 | VillagerMemory.COLOR, 3.0F, 0x48000000 | VillagerMemory.COLOR)).setAlwaysOnTop();
+		}
 	}
 
 	/** Put the search bar at the bottom of inventory and chest screens. */
@@ -184,8 +193,8 @@ public class ChestSearch {
 	}
 
 	static EditBox bar(Minecraft mc, int width, int height) {
-		EditBox box = new EditBox(mc.font, width / 2 - 85, height - 22, 170, 18, Component.literal("Search your chests"));
-		box.setHint(Component.literal("Search your chests").withColor(0xFF9A9CA8));
+		EditBox box = new EditBox(mc.font, width / 2 - 85, height - 22, 170, 18, Component.literal("Search chests and villagers"));
+		box.setHint(Component.literal("Search chests and villagers").withColor(0xFF9A9CA8));
 		box.setMaxLength(48);
 		box.setValue(query);
 		box.setResponder(ChestSearch::setQuery);

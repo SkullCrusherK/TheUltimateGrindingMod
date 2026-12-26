@@ -123,12 +123,17 @@ public class ChestMemory {
 		ChestSearch.changed();
 	}
 
-	private static void add(List<Stored> items, ItemStack stack, boolean nested) {
+	/** Everything an item can be found by: its names and enchantments. */
+	static String searchText(ItemStack stack) {
 		StringBuilder text = new StringBuilder(stack.getHoverName().getString()).append(' ').append(stack.getItemName().getString());
 		enchantments(text, stack.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY));
 		enchantments(text, stack.getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY));
+		return text.toString().toLowerCase(Locale.ROOT);
+	}
+
+	private static void add(List<Stored> items, ItemStack stack, boolean nested) {
 		Stored stored = new Stored();
-		stored.text = text.toString().toLowerCase(Locale.ROOT);
+		stored.text = searchText(stack);
 		stored.nested = nested;
 		stored.count = stack.getCount();
 		items.add(stored);

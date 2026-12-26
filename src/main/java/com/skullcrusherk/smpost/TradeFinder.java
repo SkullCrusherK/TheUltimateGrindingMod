@@ -144,6 +144,7 @@ public class TradeFinder {
 				tries = 0;
 				RestockTracker.forget(villager.getUUID());
 				Checklists.forget(mc, villager);
+				VillagerMemory.forget(mc, villager);
 				go(Step.CHECK);
 				return;
 			}
@@ -163,6 +164,7 @@ public class TradeFinder {
 				FINISHED.add(villager.getUUID());
 				KEPT_STATIONS.add(station);
 				Checklists.record(mc, villager, packet.getOffers());
+				VillagerMemory.record(mc, villager, packet.getOffers());
 				mc.player.playSound(SoundEvents.PLAYER_LEVELUP, 1.0F, 1.0F);
 				SMPost.say(mc, "Got " + Goals.label(mc, book.getKey()) + " for " + price + " emeralds.");
 				nextVillager(mc);
@@ -208,6 +210,7 @@ public class TradeFinder {
 		startHealth = mc.player.getHealth();
 		RestockTracker.forget(villager.getUUID());
 		Checklists.forget(mc, villager);
+		VillagerMemory.forget(mc, villager);
 		SMPost.say(mc, "Rerolling! Press " + SMPost.pickKeyName() + " to stop.");
 		go(Step.CHECK);
 	}
@@ -368,6 +371,7 @@ public class TradeFinder {
 			if (!wanted.test(offer)) continue;
 			mc.player.playSound(SoundEvents.PLAYER_LEVELUP, 1.0F, 1.0F);
 			Checklists.record(mc, villager, packet.getOffers());
+			VillagerMemory.record(mc, villager, packet.getOffers());
 			stop(mc, "Got it after " + rolls + (rolls == 1 ? " try: " : " tries: ") + wantedName + (job == Job.LIBRARIAN ? " for " + offer.getCostA().getCount() + " emeralds" : "")
 					+ ". Trade once to keep it.");
 			return;

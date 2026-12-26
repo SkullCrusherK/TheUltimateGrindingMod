@@ -14,12 +14,20 @@ import net.minecraft.world.item.ItemStack;
 public class IconButton extends AbstractButton {
 	private final ItemStack icon;
 	private final Runnable action;
+	private boolean dimmed;
 
 	public IconButton(int x, int y, int width, int height, ItemStack icon, String hint, Runnable action) {
 		super(x, y, width, height, Component.literal(hint));
 		this.icon = icon;
 		this.action = action;
 		setTooltip(Tooltip.create(getMessage()));
+	}
+
+	/** Grayed out, for something that isn't there. The hint still shows. */
+	public IconButton dimmed() {
+		dimmed = true;
+		active = false;
+		return this;
 	}
 
 	/** An icon next to a list entry. It's wider when it has to say "Add icon". */
@@ -41,6 +49,7 @@ public class IconButton extends AbstractButton {
 			graphics.drawString(font, "Add icon", x + (width - font.width("Add icon")) / 2, y + (height - 8) / 2, 0xFFB9BBC6);
 		} else {
 			graphics.renderItem(icon, x + (width - 16) / 2, y + (height - 16) / 2);
+			if (dimmed) graphics.fill(x, y, x + width, y + height, 0xB81B1C21);
 		}
 	}
 

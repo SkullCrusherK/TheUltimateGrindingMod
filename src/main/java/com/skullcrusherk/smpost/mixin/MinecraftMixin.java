@@ -2,8 +2,8 @@ package com.skullcrusherk.smpost.mixin;
 
 import com.skullcrusherk.smpost.Brewer;
 import com.skullcrusherk.smpost.Config;
-import com.skullcrusherk.smpost.RestockTracker;
 import com.skullcrusherk.smpost.TradeFinder;
+import com.skullcrusherk.smpost.VillagerMemory;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
 import org.spongepowered.asm.mixin.Mixin;
@@ -24,6 +24,6 @@ public class MinecraftMixin {
 
 	@Inject(method = "shouldEntityAppearGlowing", at = @At("HEAD"), cancellable = true)
 	private void smpost$glow(Entity entity, CallbackInfoReturnable<Boolean> info) {
-		if (RestockTracker.highlightFor(entity) != null) info.setReturnValue(true);
+		if (VillagerMemory.highlightFor(entity) != null) info.setReturnValue(true);
 	}
 }

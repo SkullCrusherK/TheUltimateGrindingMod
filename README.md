@@ -8,7 +8,7 @@ Points you to your next SMP goal. A client-side Fabric mod for Minecraft 1.21.11
 |---|---|
 | O | Open the SMPost menu |
 | V | Look at a new villager: choose its trade. While searching or brewing: stop. |
-| K | Search your chests |
+| K | Search your chests and villagers |
 | H | Villager highlights on/off |
 | J | Hide or show everything SMPost draws on screen |
 
@@ -46,11 +46,14 @@ The auto villager reroller breaks and replaces a villager's job block until it h
 
 Every world and server keeps its own checklists.
 
-## Chest search
+## Search
 
 SMPost remembers what was in every chest, barrel, shulker box, hopper and dispenser you open, then lights up the
 ones with your item within 64 blocks. If someone else moves things, it won't know until you open that chest again.
 It also says when the item is in your ender chest, and outlines ender chests and matching items in your inventory.
+
+It finds villagers too. Open one once and SMPost remembers its trades, so searching "mending" or "stick" outlines
+everyone who sells or buys it in blue, and shows the lowest price. You can also search for a job, like "fletcher".
 
 ## Auto brewer
 
@@ -65,8 +68,9 @@ them in a stand, then fills more. Potions that don't fit in your inventory stay 
 ## Auto anvil
 
 Open an anvil with a tool or armor piece and its enchanted books in your inventory. The panel on the right shows what
-the books can add and the total levels it takes in the cheapest order. Uncheck anything you don't want, then press
-Combine. Take armor off first, since an anvil can't reach what you're wearing. Books with curses are left alone. If
+the total levels it takes, and Combine puts on every book that fits, in the cheapest order. Click a gear icon to switch
+items. If you have books for both Fortune and Silk Touch, choose one. For other books that can't go together, it uses the
+more common one, like Sharpness over Smite. Take armor off first, since an anvil can't reach what you're wearing. Books with curses are left alone. If
 the anvil breaks partway, open another one and press Combine again.
 
 ## Move things around

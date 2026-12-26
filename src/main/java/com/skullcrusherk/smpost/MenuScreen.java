@@ -26,7 +26,7 @@ public abstract class MenuScreen extends Screen {
 		VILLAGERS("Villagers", 0xFF5CC8FF),
 		REROLLING("Rerolling", 0xFF4FD6B8),
 		CHECKLISTS("Checklists", 0xFFFFD24A),
-		CHESTS("Chests", 0xFFFF9F2E),
+		CHESTS("Search", 0xFFFF9F2E),
 		BREWING("Brewing", 0xFFB98CFF),
 		ANVIL("Anvil", AutoAnvil.COLOR),
 		GENERAL("General", 0xFF8FD14F);
