@@ -14,7 +14,7 @@ jobs:
         shell: bash
         run: |
           set +e +o pipefail
-          J=$(find ~/.gradle -name 'minecraft-merged*1.21.11*.jar' | grep -v sources | grep layered | head -1)
+          J=$(find ~/.gradle -name 'minecraft-merged*1.21.11*.jar' | grep -v sources | grep layered | grep -v intermediary | head -1)
           echo "JAR $J"
           p(){ echo "== $1"; javap -p -cp $J $1 | grep -E "$2"; }
           p net.minecraft.client.renderer.entity.ItemEntityRenderer '\('
