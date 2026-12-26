@@ -12,11 +12,12 @@ Points you to your next SMP goal. A client-side Fabric mod for Minecraft 1.21.11
 | H | Villager highlights on/off |
 | J | Hide or show everything SMPost draws on screen |
 
-## PvP
+## Overlays
 
 - **Mining colors:** blocks fade from green to red as anyone breaks them. Useful in mole PvP to know when cobwebs are
   about to break. Walls still hide them.
 - **Clear nether, water, lava and powder snow:** turns off the fog in each one. Blindness and darkness still work.
+- **Bigger dropped items:** search for an item and choose how big it looks on the ground, up to 4x. Only you see it.
 
 ## Villagers
 
@@ -30,10 +31,11 @@ The auto villager reroller breaks and replaces a villager's job block until it h
 
 - Use a new villager nobody has traded with, and stand close to it and its job block.
 - Keep a spare job block in your offhand, and an axe and pickaxe in your hotbar.
-- **Get all books I need** goes through your villager checklist, one librarian after another, for every new librarian
+- **Reroll for enchants** goes through your villager checklist, one librarian after another, for every new librarian
   in reach. It leaves villagers you already have alone.
 - Whatever it gets is checked off. Trade once with the villager to keep it.
 - Fishermen and leatherworkers can't be rerolled.
+- Turn off **Work while tabbed out** to make rerolling and brewing wait until you're back in the game.
 
 ## Checklists
 
@@ -52,8 +54,12 @@ It also says when the item is in your ender chest, and outlines ender chests and
 ## Auto brewer
 
 Pick a potion and an amount (up to 30), and it shows what you need and how long it takes. Stand where you can reach
-your brewing stands, with everything in your inventory, and press Start. It uses up to 10 stands at once, skips
-stands that already have something in them, and stops if you walk away. Bring water bottles; it doesn't fill them.
+your brewing stands, with everything in your inventory, press Start, and don't move around. It uses up to 10 stands
+at once and skips stands that already have something in them. Stands behind walls don't count, and it stops if you
+can't reach the ones it's using.
+
+Bring water bottles, or empty bottles with a water source in reach. It fills only as many as you have room for, puts
+them in a stand, then fills more. Potions that don't fit in your inventory stay in the stands.
 
 ## Move things around
 

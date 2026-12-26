@@ -133,6 +133,11 @@ public class SMPost implements ClientModInitializer {
 		}
 	}
 
+	/** Whether the reroller and brewer should wait: the game is paused, or tabbed out with that setting off. */
+	static boolean onHold(Minecraft mc) {
+		return mc.isPaused() || !mc.isWindowActive() && !Config.get().rerollTabbedOut;
+	}
+
 	static String pickKeyName() {
 		return pickKey.getTranslatedKeyMessage().getString();
 	}

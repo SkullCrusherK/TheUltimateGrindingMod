@@ -69,7 +69,7 @@ public class TradeFinder {
 
 	/** True while we mine the job block, so vanilla doesn't cancel it for the mouse not being held. */
 	public static boolean isBreaking() {
-		return step == Step.BREAK;
+		return step == Step.BREAK && !SMPost.onHold(Minecraft.getInstance());
 	}
 
 	public static String status() {
@@ -140,7 +140,7 @@ public class TradeFinder {
 		while ((villager = nextLibrarian(mc)) != null) {
 			station = findStation(mc);
 			if (station != null) {
-				wantedName = left + (left == 1 ? " book" : " books");
+				wantedName = left + (left == 1 ? " enchant" : " enchants");
 				tries = 0;
 				RestockTracker.forget(villager.getUUID());
 				Checklists.forget(mc, villager);
@@ -150,7 +150,7 @@ public class TradeFinder {
 			FINISHED.add(villager.getUUID());
 		}
 		stop(mc, got == 0 ? "No new librarian with its own lectern in reach."
-				: "Got " + got + (got == 1 ? " book, " : " books, ") + left + " to go. Trade once with each to keep them, then stand by your next new librarian.");
+				: "Got " + got + (got == 1 ? " enchant, " : " enchants, ") + left + " to go. Trade once with each to keep them, then stand by your next new librarian.");
 	}
 
 	/** What to do with a librarian's trades when we're after the whole checklist. */
@@ -237,6 +237,10 @@ public class TradeFinder {
 
 	public static void tick(Minecraft mc) {
 		if (step == Step.IDLE) return;
+		if (SMPost.onHold(mc)) {
+			if (step == Step.BREAK) mc.gameMode.stopDestroyBlock();
+			return;
+		}
 		LocalPlayer player = mc.player;
 		ticks++;
 

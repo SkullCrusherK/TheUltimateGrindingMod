@@ -31,6 +31,11 @@ public class BrewScreen extends MenuScreen {
 	private int middle;
 	private List<Need> needs = List.of();
 	private int standsFound;
+	/** Bottles that need filling, and how many of the potions will fit. */
+	private int toFill;
+	private int room;
+	private boolean water;
+	private int age;
 	private String lastState = "";
 
 	public BrewScreen() {
@@ -58,19 +63,24 @@ public class BrewScreen extends MenuScreen {
 	}
 
 	private int count(Predicate<ItemStack> wanted) {
-		Inventory inventory = minecraft.player.getInventory();
-		int total = 0;
-		for (int slot = 0; slot < 36; slot++) {
-			ItemStack stack = inventory.getItem(slot);
-			if (wanted.test(stack)) total += stack.getCount();
-		}
-		return total;
+		return Brewer.count(minecraft.player.getInventory(), wanted);
 	}
 
 	private void update() {
 		standsFound = Math.min(Brewer.MAX_STANDS, Brewer.standsInReach(minecraft).size());
 		List<Need> list = new ArrayList<>();
-		list.add(new Need("Water bottles", count(Brewer::isWater), amount, false));
+		int filled = count(Brewer::isWater);
+		int glass = count(stack -> stack.is(Items.GLASS_BOTTLE));
+		list.add(new Need("Bottles, water or empty", filled + glass, amount, false));
+		toFill = Math.max(0, Math.min(glass, amount - filled));
+		water = toFill == 0 || Reach.water(minecraft) != null;
+		// Potions take the place of water bottles. Empty bottles stack, so once filled they need more slots.
+		room = Brewer.freeSlots(minecraft.player.getInventory()) + Math.min(filled, amount);
+		if (toFill == glass) {
+			for (int slot = 0; slot < Inventory.INVENTORY_SIZE; slot++) {
+				if (minecraft.player.getInventory().getItem(slot).is(Items.GLASS_BOTTLE)) room++;
+			}
+		}
 		Map<Item, Integer> items = new LinkedHashMap<>();
 		for (Item item : steps()) items.merge(item, batches(), Integer::sum);
 		items.forEach((item, need) -> list.add(new Need(new ItemStack(item).getHoverName().getString(), count(stack -> stack.is(item)), need, false)));
@@ -81,15 +91,15 @@ public class BrewScreen extends MenuScreen {
 	}
 
 	private boolean ready() {
-		return standsFound > 0 && needs.stream().allMatch(Need::met);
+		return standsFound > 0 && water && needs.stream().allMatch(Need::met);
 	}
 
 	@Override
 	public void tick() {
 		super.tick();
-		if (minecraft.player == null) return;
+		if (minecraft.player == null || ++age % 5 != 0) return;
 		update();
-		String state = needs + " " + standsFound + " " + Brewer.isRunning();
+		String state = needs + " " + standsFound + " " + water + " " + Brewer.isRunning();
 		if (!state.equals(lastState)) {
 			lastState = state;
 			refresh();
@@ -187,8 +197,20 @@ public class BrewScreen extends MenuScreen {
 			y += 10;
 		}
 
-		String summary = standsFound == 0 ? "Stand near a brewing stand"
-				: "Takes about " + Brewer.clock(Brewer.seconds(steps().size(), batches(), standsUsed())) + " in " + standsUsed() + (standsUsed() == 1 ? " stand" : " stands");
-		graphics.drawString(font, FlatButton.fit(font, summary, space), middle, bottom - 32, standsFound == 0 ? 0xFFFF7B72 : 0xFFECECF1);
+		String summary;
+		int color = 0xFFFF7B72;
+		if (standsFound == 0) {
+			summary = "No brewing stands in reach";
+		} else if (!water) {
+			summary = "No water in reach to fill bottles";
+		} else if (toFill > 0 && room < amount) {
+			summary = "Your inventory only has room for " + room;
+			color = 0xFFFFD24A;
+		} else {
+			long seconds = Brewer.seconds(steps().size(), batches(), standsUsed()) + toFill / 4;
+			summary = "Takes about " + Brewer.clock(seconds) + " in " + standsUsed() + (standsUsed() == 1 ? " stand" : " stands");
+			color = 0xFFECECF1;
+		}
+		graphics.drawString(font, FlatButton.fit(font, summary, space), middle, bottom - 32, color);
 	}
 }

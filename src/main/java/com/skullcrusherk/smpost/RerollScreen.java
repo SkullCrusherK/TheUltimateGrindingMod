@@ -50,7 +50,7 @@ public class RerollScreen extends MenuScreen {
 			}).accent(section.color));
 		} else {
 			int needed = Goals.neededBooks(minecraft).size();
-			row(new FlatButton(left, actions, half, LINE, needed == 0 ? "No books left to get" : "Get all " + needed + " books I need", () -> startAll(this))
+			row(new FlatButton(left, actions, half, LINE, needed == 0 ? "No enchants left to get" : "Reroll for " + needed + (needed == 1 ? " enchant" : " enchants"), () -> startAll(this))
 					.accent(section.color).enabled(needed > 0).hint("Every book on your villager checklist, one librarian after another"));
 			row(new FlatButton(left + half + GAP, actions, half, LINE, "Pick one trade", this::pickOne).hint("Any book, or a trade from another job"));
 		}
@@ -64,7 +64,7 @@ public class RerollScreen extends MenuScreen {
 
 		List<Setting> settings = List.of(
 				new Setting(section, "Duplicate warning", "Asks before getting a book twice", config.duplicateWarning, on -> config.duplicateWarning = on),
-				new Setting(section, "Work while tabbed out", "Rerolls and brewing keep going", config.rerollTabbedOut, on -> config.rerollTabbedOut = on));
+				new Setting(section, "Work while tabbed out", "Off: rerolls and brewing wait for you", config.rerollTabbedOut, on -> config.rerollTabbedOut = on));
 		list(settings, 1, y + 24, bottom, SettingRow.HEIGHT, this::settingRow);
 	}
 
@@ -85,7 +85,7 @@ public class RerollScreen extends MenuScreen {
 		if (TradeFinder.isRunning()) {
 			from.notice("Already rerolling");
 		} else if (Goals.neededBooks(from.game()).isEmpty()) {
-			from.notice("No books left to get");
+			from.notice("No enchants left to get");
 		} else if (TradeFinder.nextLibrarian(from.game()) == null) {
 			from.notice("Stand next to a new librarian first");
 		} else {

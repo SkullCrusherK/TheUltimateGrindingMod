@@ -18,6 +18,10 @@ public class Config {
 	public boolean clearWater = true;
 	public boolean clearLava = true;
 	public boolean clearPowderSnow = true;
+	/** Draw chosen dropped items bigger. */
+	public boolean bigItems = true;
+	/** How big, by item id. */
+	public Map<String, Float> itemSizes = new HashMap<>();
 	public boolean highlight = true;
 	/** How far away (in blocks) villagers are highlighted. */
 	public int highlightRange = 48;
@@ -32,7 +36,7 @@ public class Config {
 	public Checklists.View villagerView = Checklists.View.LEFT;
 	/** Remember what's in opened chests and show the search bar. */
 	public boolean chestSearch = true;
-	/** Keep the trade finder and brewer going while the game isn't the active window. */
+	/** Keep the reroller and brewer going while the game isn't the active window. Off, they wait until you're back. */
 	public boolean rerollTabbedOut = true;
 	/** Where on-screen pieces were moved to, by id. */
 	public Map<String, Hud.Place> hudPlaces = new HashMap<>();
@@ -63,6 +67,7 @@ public class Config {
 			SMPost.LOGGER.warn("Could not read {}, using defaults", path, e);
 		}
 		if (instance.hudPlaces == null) instance.hudPlaces = new HashMap<>();
+		if (instance.itemSizes == null) instance.itemSizes = new HashMap<>();
 		if (instance.villagerView == null) {
 			// Older versions had "Off" as a view.
 			instance.villagerView = Checklists.View.LEFT;

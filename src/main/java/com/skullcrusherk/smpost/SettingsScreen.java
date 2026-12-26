@@ -9,7 +9,7 @@ import java.util.function.Consumer;
 
 /** The main menu: every setting, by section or by search. */
 public class SettingsScreen extends MenuScreen {
-	private static Section lastSection = Section.PVP;
+	private static Section lastSection = Section.OVERLAYS;
 	private EditBox search;
 
 	/** Opens where the player left off. */
@@ -68,12 +68,15 @@ public class SettingsScreen extends MenuScreen {
 	private List<Setting> settings() {
 		Config config = Config.get();
 		List<Setting> all = new ArrayList<>();
-		all.add(new Setting(Section.PVP, "Mining colors", "Mole PvP: see when cobwebs will break", config.miningColors, on -> config.miningColors = on)
+		all.add(new Setting(Section.OVERLAYS, "Mining colors", "Mole PvP: see when cobwebs will break", config.miningColors, on -> config.miningColors = on)
 				.detail("Blocks fade from green to red as they break. This is useful in mole PvP to know when cobwebs are about to break."));
-		add(all, Section.PVP, "Clear nether", "No fog in the Nether", config.clearNether, on -> config.clearNether = on);
-		add(all, Section.PVP, "Clear water", "No fog underwater", config.clearWater, on -> config.clearWater = on);
-		add(all, Section.PVP, "Clear lava", "No fog in lava", config.clearLava, on -> config.clearLava = on);
-		add(all, Section.PVP, "Clear powder snow", "No fog in powder snow", config.clearPowderSnow, on -> config.clearPowderSnow = on);
+		add(all, Section.OVERLAYS, "Clear nether", "No fog in the Nether", config.clearNether, on -> config.clearNether = on);
+		add(all, Section.OVERLAYS, "Clear water", "No fog underwater", config.clearWater, on -> config.clearWater = on);
+		add(all, Section.OVERLAYS, "Clear lava", "No fog in lava", config.clearLava, on -> config.clearLava = on);
+		add(all, Section.OVERLAYS, "Clear powder snow", "No fog in powder snow", config.clearPowderSnow, on -> config.clearPowderSnow = on);
+		int big = config.itemSizes.size();
+		all.add(new Setting(Section.OVERLAYS, "Bigger dropped items", big == 0 ? "Pick items and how big they look" : big + (big == 1 ? " item" : " items") + " chosen",
+				config.bigItems, on -> config.bigItems = on, "Edit", () -> minecraft.setScreen(new BigItemsScreen(this))));
 
 		add(all, Section.VILLAGERS, "Restock highlights", "Red is sold out, green is ready", config.highlight, on -> config.highlight = on);
 		add(all, Section.VILLAGERS, "Restock counts", "How many nearby are ready", config.restockCounts, on -> config.restockCounts = on);
@@ -82,7 +85,7 @@ public class SettingsScreen extends MenuScreen {
 
 		all.add(new Setting(Section.REROLLING, "Auto villager reroller", "Gets the books and trades you want", null, null, "Open", () -> open(Section.REROLLING)));
 		add(all, Section.REROLLING, "Duplicate warning", "Asks before getting a book twice", config.duplicateWarning, on -> config.duplicateWarning = on);
-		add(all, Section.REROLLING, "Work while tabbed out", "Rerolls and brewing keep going", config.rerollTabbedOut, on -> config.rerollTabbedOut = on);
+		add(all, Section.REROLLING, "Work while tabbed out", "Off: rerolls and brewing wait for you", config.rerollTabbedOut, on -> config.rerollTabbedOut = on);
 
 		Checklists.World world = Checklists.get(minecraft);
 		long done = world.goals.stream().filter(goal -> Checklists.has(minecraft, goal)).count();

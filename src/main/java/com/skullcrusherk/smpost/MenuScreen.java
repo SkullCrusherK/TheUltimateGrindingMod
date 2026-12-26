@@ -22,7 +22,7 @@ import java.util.function.Consumer;
 /** The window every SMPost menu shares: sections on the left, a title, and a list that scrolls. */
 public abstract class MenuScreen extends Screen {
 	public enum Section {
-		PVP("PvP", 0xFFFF7A45),
+		OVERLAYS("Overlays", 0xFFFF7A45),
 		VILLAGERS("Villagers", 0xFF5CC8FF),
 		REROLLING("Rerolling", 0xFF4FD6B8),
 		CHECKLISTS("Checklists", 0xFFFFD24A),
