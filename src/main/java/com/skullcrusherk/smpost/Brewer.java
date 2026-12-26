@@ -68,6 +68,8 @@ public class Brewer {
 	private static Phase phase = Phase.IDLE;
 	private static List<Item> steps = List.of();
 	private static List<Stand> stands = new ArrayList<>();
+	/** Other stands in reach, for when one of ours turns out to be in use. */
+	private static final Deque<BlockPos> spares = new ArrayDeque<>();
 	private static Stand current;
 	private static BrewingStandMenu menu;
 	private static final Deque<Runnable> clicks = new ArrayDeque<>();
@@ -164,7 +166,10 @@ public class Brewer {
 		name = potionName;
 		steps = List.copyOf(ingredients);
 		batches = batchCount;
-		stands = new ArrayList<>(found.stream().limit(Math.min(standCount, batchCount)).map(Stand::new).toList());
+		int using = Math.min(found.size(), Math.min(standCount, batchCount));
+		stands = new ArrayList<>(found.subList(0, using).stream().map(Stand::new).toList());
+		spares.clear();
+		spares.addAll(found.subList(using, found.size()));
 		started = 0;
 		finished = 0;
 		now = 0;
@@ -191,6 +196,7 @@ public class Brewer {
 	public static void reset() {
 		phase = Phase.IDLE;
 		stands = new ArrayList<>();
+		spares.clear();
 		current = null;
 		menu = null;
 		clicks.clear();
@@ -217,7 +223,7 @@ public class Brewer {
 		}
 		if (!any) {
 			boolean brewing = stands.stream().anyMatch(stand -> stand.busy);
-			stop(mc, "No brewing stands in reach, so I stopped." + (brewing ? " Anything still brewing is in the stands." : ""));
+			stop(mc, "Brewing stopped: no brewing stands in reach." + (brewing ? " Anything still brewing is in the stands." : ""));
 			return;
 		}
 
@@ -240,7 +246,7 @@ public class Brewer {
 			}
 			case CLICKING -> {
 				if (player.containerMenu != menu) {
-					stop(mc, "The brewing stand closed, so I stopped.");
+					stop(mc, "Brewing stopped: the stand was closed.");
 				} else if (!clicks.isEmpty()) {
 					clicks.poll().run();
 				} else {
@@ -277,7 +283,7 @@ public class Brewer {
 		}
 		if (best == null) return;
 		if (!mc.level.getBlockState(best.pos).is(Blocks.BREWING_STAND)) {
-			stop(mc, "A brewing stand is gone, so I stopped.");
+			stop(mc, "Brewing stopped: a stand is gone.");
 			return;
 		}
 		current = best;
@@ -316,7 +322,7 @@ public class Brewer {
 		if (water > 0) return true;
 		// No room for even one filled bottle.
 		if (current.loading || stands.stream().noneMatch(stand -> stand.busy)) {
-			stop(mc, "Your inventory is full, so I can't fill bottles. Empty a slot first.");
+			stop(mc, "Brewing stopped: no room to fill bottles. Empty a slot first.");
 		} else {
 			// Finish what's already brewing.
 			batches = started;
@@ -423,7 +429,7 @@ public class Brewer {
 		}
 
 		if (bottles < 3) {
-			stop(mc, "Potions are missing from a stand, so I stopped.");
+			stop(mc, "Brewing stopped: potions are missing from a stand.");
 			return;
 		}
 		if (current.step < steps.size()) {
@@ -467,11 +473,17 @@ public class Brewer {
 		addIngredient(mc);
 	}
 
-	/** Someone else's brew is in here. Leave it alone and carry on with the other stands. */
+	/** This stand already has something in it. Leave it alone and try another one. */
 	private static void skip(Minecraft mc) {
 		stands.remove(current);
 		leave(mc);
-		if (stands.isEmpty()) stop(mc, "The brewing stands are already in use. Empty them first.");
+		while (!spares.isEmpty()) {
+			BlockPos spare = spares.poll();
+			if (Reach.stand(mc, spare) == null) continue;
+			stands.add(new Stand(spare));
+			break;
+		}
+		if (stands.isEmpty()) stop(mc, "Every brewing stand in reach already has something in it. Empty one first.");
 		else endsAt = now + seconds(steps.size(), batches - finished, stands.size()) * 20;
 	}
 
@@ -527,7 +539,7 @@ public class Brewer {
 		}
 		leave(mc);
 		if (finished < batches) {
-			if (stands.isEmpty()) stop(mc, "Your inventory is full, so I stopped. " + leftBehind + " potions are still in the stands.");
+			if (stands.isEmpty()) stop(mc, "Brewing stopped: your inventory is full. " + leftBehind + " potions are still in the stands.");
 			return;
 		}
 		mc.player.playSound(SoundEvents.PLAYER_LEVELUP, 1.0F, 1.0F);

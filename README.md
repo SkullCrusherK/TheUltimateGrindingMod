@@ -17,7 +17,8 @@ Points you to your next SMP goal. A client-side Fabric mod for Minecraft 1.21.11
 - **Mining colors:** blocks fade from green to red as anyone breaks them. Useful in mole PvP to know when cobwebs are
   about to break. Walls still hide them.
 - **Clear nether, water, lava and powder snow:** turns off the fog in each one. Blindness and darkness still work.
-- **Bigger dropped items:** search for an item and choose how big it looks on the ground, up to 4x. Only you see it.
+- **Bigger dropped items:** search for an item and choose how big it looks on the ground, up to 4x.
+  Dragon eggs and elytras start at 2x. Only you see it.
 
 ## Villagers
 

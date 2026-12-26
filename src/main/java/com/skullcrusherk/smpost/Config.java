@@ -22,6 +22,8 @@ public class Config {
 	public boolean bigItems = true;
 	/** How big, by item id. */
 	public Map<String, Float> itemSizes = new HashMap<>();
+	/** Whether the starting items were added, so ones the player removes stay removed. */
+	public boolean itemPresetsAdded;
 	public boolean highlight = true;
 	/** How far away (in blocks) villagers are highlighted. */
 	public int highlightRange = 48;
@@ -68,6 +70,11 @@ public class Config {
 		}
 		if (instance.hudPlaces == null) instance.hudPlaces = new HashMap<>();
 		if (instance.itemSizes == null) instance.itemSizes = new HashMap<>();
+		if (!instance.itemPresetsAdded) {
+			instance.itemSizes.putIfAbsent("minecraft:dragon_egg", 2.0F);
+			instance.itemSizes.putIfAbsent("minecraft:elytra", 2.0F);
+			instance.itemPresetsAdded = true;
+		}
 		if (instance.villagerView == null) {
 			// Older versions had "Off" as a view.
 			instance.villagerView = Checklists.View.LEFT;

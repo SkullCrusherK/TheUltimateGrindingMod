@@ -249,7 +249,7 @@ public class TradeFinder {
 			return;
 		}
 		if (player.getHealth() < startHealth) {
-			stop(mc, "You took damage, so I stopped.");
+			stop(mc, "Rerolling stopped: you took damage.");
 			return;
 		}
 		startHealth = player.getHealth();
@@ -310,7 +310,7 @@ public class TradeFinder {
 		}
 		ItemStack tool = player.getMainHandItem();
 		if (tool.isDamageableItem() && tool.getMaxDamage() - tool.getDamageValue() < 10) {
-			stop(mc, "Your tool is about to break, so I stopped.");
+			stop(mc, "Rerolling stopped: your tool is about to break.");
 			return;
 		}
 		if (mc.gameMode.continueDestroyBlock(station, Direction.UP)) player.swing(InteractionHand.MAIN_HAND);
