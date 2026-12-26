@@ -71,8 +71,11 @@ public class AnvilPlan {
 		return new Node(levels, Math.max(left.work, right.work) * 2 + 1, cost, left.total + right.total + cost, -2, left, right);
 	}
 
-	/** The fewest total levels to get every enchantment up to its goal, using all these books. Null if there's no way. */
-	public static Node cheapest(Rules rules, Piece item, List<Piece> books, int[] goal) {
+	/**
+	 * The fewest total levels to get every enchantment up to its goal, using all these books. Nothing may end up
+	 * higher than its level in "most". Null if there's no way.
+	 */
+	public static Node cheapest(Rules rules, Piece item, List<Piece> books, int[] goal, int[] most) {
 		int n = books.size();
 		if (n == 0 || n > MAX_BOOKS) return null;
 		int all = (1 << n) - 1;
@@ -86,7 +89,7 @@ public class AnvilPlan {
 			}
 			for (int part = (set - 1) & set; part > 0; part = (part - 1) & set) {
 				for (Node left : merged.get(part)) {
-					for (Node right : merged.get(set ^ part)) keep(choices, combine(rules, left, right, false));
+					for (Node right : merged.get(set ^ part)) keep(choices, combine(rules, left, right, false), most);
 				}
 			}
 			merged.add(choices);
@@ -95,7 +98,7 @@ public class AnvilPlan {
 			if (set == 0) items.add(new Node(item.levels, item.work, 0, 0, -1, null, null));
 			for (int part = set; part > 0; part = (part - 1) & set) {
 				for (Node left : onItem.get(set ^ part)) {
-					for (Node right : merged.get(part)) keep(items, combine(rules, left, right, true));
+					for (Node right : merged.get(part)) keep(items, combine(rules, left, right, true), most);
 				}
 			}
 			onItem.add(items);
@@ -111,8 +114,12 @@ public class AnvilPlan {
 	}
 
 	/** Add a choice unless another one gives the same enchantments for no more levels and no more penalty. */
-	private static void keep(List<Node> choices, Node node) {
+	private static void keep(List<Node> choices, Node node, int[] most) {
 		if (node == null) return;
+		// Levels never go back down, so one that's already too high can't work out.
+		for (int e = 0; e < most.length; e++) {
+			if (node.levels[e] > most[e]) return;
+		}
 		for (Node other : choices) {
 			if (other.total <= node.total && other.work <= node.work && Arrays.equals(other.levels, node.levels)) return;
 		}
@@ -126,6 +133,22 @@ public class AnvilPlan {
 			if (onto(item, books, e, level, new HashSet<>(), Set.of())) return level;
 		}
 		return item.levels[e];
+	}
+
+	/** The highest level any one of these pieces has, so nothing has to be combined to get it. */
+	public static int highest(Piece item, List<Piece> books, int e) {
+		return Math.max(item.levels[e], books.stream().mapToInt(book -> book.levels[e]).max().orElse(0));
+	}
+
+	/** The chance an anvil breaks within this many uses. It gets damaged 12% of the time, and breaks after a few of those. */
+	public static double breakChance(int damageLeft, int uses) {
+		double safe = 0;
+		double exactly = Math.pow(0.88, uses);
+		for (int damage = 0; damage < damageLeft && damage <= uses; damage++) {
+			safe += exactly;
+			exactly *= (uses - damage) / (damage + 1.0) * 0.12 / 0.88;
+		}
+		return 1 - safe;
 	}
 
 	/** Pick the books that get each enchantment to its goal, without using any that aren't needed. */

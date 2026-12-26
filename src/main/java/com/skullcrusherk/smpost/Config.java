@@ -20,6 +20,9 @@ public class Config {
 	public boolean clearPowderSnow = true;
 	/** Show the auto anvil panel next to anvils. */
 	public boolean autoAnvil = true;
+	public AutoAnvil.Combine anvilCombine = AutoAnvil.Combine.ASK;
+	/** Show about how many uses the anvil has left. */
+	public boolean anvilUses = true;
 	/** Draw chosen dropped items bigger. */
 	public boolean bigItems = true;
 	/** How big, by item id. */
@@ -72,6 +75,7 @@ public class Config {
 		}
 		if (instance.hudPlaces == null) instance.hudPlaces = new HashMap<>();
 		if (instance.itemSizes == null) instance.itemSizes = new HashMap<>();
+		if (instance.anvilCombine == null) instance.anvilCombine = AutoAnvil.Combine.ASK;
 		if (!instance.itemPresetsAdded) {
 			instance.itemSizes.putIfAbsent("minecraft:dragon_egg", 2.0F);
 			instance.itemSizes.putIfAbsent("minecraft:elytra", 2.0F);

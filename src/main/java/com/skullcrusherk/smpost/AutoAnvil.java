@@ -9,10 +9,12 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AnvilScreen;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.EnchantmentTags;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.inventory.AnvilMenu;
@@ -21,6 +23,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
@@ -42,6 +46,24 @@ public class AutoAnvil {
 	/** Which enchantment to start with when two can't go together. */
 	private static final List<String> FAVORITES = List.of("sharpness", "protection", "fortune", "mending", "depth_strider", "loyalty", "density", "multishot");
 
+	/** What to do when books could combine into a higher level. Some servers limit levels for PvP. */
+	public enum Combine {
+		ASK("Ask", "Asks you each time"),
+		ALWAYS("Always", "Always makes the highest level"),
+		NEVER("Never", "Two Protection III books stay at Protection III");
+
+		final String label;
+		final String about;
+
+		Combine(String label, String about) {
+			this.label = label;
+			this.about = about;
+		}
+	}
+
+	/** Everything worked out for one way of doing it. */
+	private record Option(List<Offer> offers, Set<Integer> chosen, List<Offer> leftOut, AnvilPlan.Node plan, List<Integer> planBooks) { }
+
 	private enum Phase { IDLE, CLEARING, PLACING, CHECKING, TAKEN }
 
 	/** Something on the list: an enchantment the books can add or raise. */
@@ -60,13 +82,27 @@ public class AutoAnvil {
 	private static List<Holder<Enchantment>> enchantments = List.of();
 	private static List<Integer> bookSlots = List.of();
 	private static List<Offer> offers = List.of();
-	private static final Set<Integer> chosen = new HashSet<>();
+	private static Set<Integer> chosen = new HashSet<>();
 	private static AnvilPlan.Rules rules;
 	private static AnvilPlan.Node plan;
 	private static List<Integer> planBooks = List.of();
 
 	/** Enchantments that had to be left out because the anvil would refuse the price. */
 	private static List<Offer> leftOut = List.of();
+
+	/** Levels that only come from combining, when the player should be asked about them. */
+	private static List<Offer> raised = List.of();
+	/** The other choice when asking: nothing goes above the level it already has on a book. Null when not asking. */
+	private static Option lower;
+	private static boolean asking;
+	/** True to combine to max, false not to, or null if the player hasn't said. */
+	private static Boolean answer;
+
+	/** The anvil that's open. Null if it isn't a real block, like one from a command. */
+	private static BlockPos anvilPos;
+	private static BlockPos lastUsed;
+	private static long lastUsedAt;
+	private static int damageLeft;
 
 	private static final String FORTUNE = "minecraft:fortune";
 	private static final String SILK_TOUCH = "minecraft:silk_touch";
@@ -84,12 +120,28 @@ public class AutoAnvil {
 		return phase != Phase.IDLE;
 	}
 
+	/** The player right-clicked a block that may be about to open. */
+	public static void onUse(Minecraft mc, BlockPos pos) {
+		if (mc.level == null || !mc.level.getBlockState(pos).is(BlockTags.ANVIL)) return;
+		lastUsed = pos.immutable();
+		lastUsedAt = mc.level.getGameTime();
+	}
+
+	/** How many more times the open anvil can get damaged, counting the one that breaks it. 0 if we can't tell. */
+	private static int readDamage(Minecraft mc) {
+		if (anvilPos == null) return 0;
+		BlockState state = mc.level.getBlockState(anvilPos);
+		return state.is(Blocks.ANVIL) ? 3 : state.is(Blocks.CHIPPED_ANVIL) ? 2 : state.is(Blocks.DAMAGED_ANVIL) ? 1 : 0;
+	}
+
 	/** Called whenever a screen opens or changes size. */
 	public static void attach(Screen opened) {
 		if (!Config.get().autoAnvil || !(opened instanceof AnvilScreen anvil)) return;
 		if (menu != anvil.getMenu()) {
 			reset();
 			menu = anvil.getMenu();
+			Minecraft mc = Minecraft.getInstance();
+			anvilPos = lastUsed != null && mc.level.getGameTime() - lastUsedAt <= 60 ? lastUsed : null;
 		}
 		screen = opened;
 		widgets.clear();
@@ -103,6 +155,7 @@ public class AutoAnvil {
 		seen = 0;
 		gearSlot = -1;
 		wasInAnvil = false;
+		anvilPos = null;
 		finish();
 	}
 
@@ -111,6 +164,8 @@ public class AutoAnvil {
 		steps = List.of();
 		places.clear();
 		wantedGear = ItemStack.EMPTY;
+		asking = false;
+		answer = null;
 		dirty = true;
 	}
 
@@ -123,7 +178,9 @@ public class AutoAnvil {
 	public static void tick(Minecraft mc) {
 		if (menu == null) return;
 		if (mc.player.containerMenu != menu) {
-			if (isRunning()) stop(mc, "Combining stopped: the anvil broke or was closed. Open another one to finish.");
+			// The last use can break it too, but by then everything is finished.
+			if (phase == Phase.TAKEN && step == steps.size() - 1) done(mc);
+			else if (isRunning()) stop(mc, "Combining stopped: the anvil broke or was closed. Open another one to finish.");
 			reset();
 			return;
 		}
@@ -134,7 +191,11 @@ public class AutoAnvil {
 			for (int slot = 0; slot < menu.slots.size(); slot++) {
 				if (slot != RESULT) now = now * 31 + ItemStack.hashItemAndComponents(menu.getSlot(slot).getItem());
 			}
+			int damage = readDamage(mc);
+			if (damage != damageLeft) dirty = true;
+			damageLeft = damage;
 			if (now != seen || dirty) {
+				if (now != seen) asking = false;
 				seen = now;
 				scan(mc);
 				dirty = true;
@@ -204,10 +265,9 @@ public class AutoAnvil {
 	}
 
 	private static void makePlan(List<Integer> allBooks) {
-		plan = null;
-		offers = List.of();
-		leftOut = List.of();
-		chosen.clear();
+		use(new Option(List.of(), new HashSet<>(), List.of(), null, List.of()));
+		raised = List.of();
+		lower = null;
 		if (gearSlot < 0) return;
 		ItemStack item = at(gearSlot);
 
@@ -229,16 +289,45 @@ public class AutoAnvil {
 
 		AnvilPlan.Piece base = piece(item);
 		List<AnvilPlan.Piece> books = bookSlots.stream().map(slot -> piece(at(slot))).toList();
+		Combine mode = Config.get().anvilCombine;
+		if (answer != null) mode = answer ? Combine.ALWAYS : Combine.NEVER;
+		Option low = mode == Combine.ALWAYS ? null : solve(base, books, false);
+		if (mode == Combine.NEVER) {
+			use(low);
+			return;
+		}
+		Option high = solve(base, books, true);
+		use(high);
+		if (low == null) return;
+		raised = high.offers.stream().filter(offer -> high.chosen.contains(offer.index) && offer.level > AnvilPlan.highest(base, books, offer.index)).toList();
+		if (high.plan == null) use(low);
+		else if (!raised.isEmpty()) lower = low;
+	}
+
+	private static void use(Option option) {
+		offers = option.offers;
+		chosen = option.chosen;
+		leftOut = option.leftOut;
+		plan = option.plan;
+		planBooks = option.planBooks;
+	}
+
+	/** Work out what to put on and the cheapest way to do it, with or without combining books into higher levels. */
+	private static Option solve(AnvilPlan.Piece base, List<AnvilPlan.Piece> books, boolean combine) {
+		int count = enchantments.size();
+		int[] most = new int[count];
 		List<Offer> list = new ArrayList<>();
 		for (int i = 0; i < count; i++) {
+			most[i] = combine || !rules.fits()[i] ? Integer.MAX_VALUE : AnvilPlan.highest(base, books, i);
 			if (!rules.fits()[i]) continue;
 			boolean blocked = false;
 			for (int j = 0; j < count; j++) blocked |= base.levels()[j] > 0 && rules.clash()[i][j];
-			int level = AnvilPlan.reachable(rules, base, books, i);
+			int level = combine ? AnvilPlan.reachable(rules, base, books, i) : Math.min(most[i], rules.max()[i]);
 			if (blocked || level <= base.levels()[i]) continue;
 			list.add(new Offer(i, enchantments.get(i).getRegisteredName(), Enchantment.getFullname(enchantments.get(i), level).getString(), level));
 		}
 		offers = list;
+		chosen = new HashSet<>();
 
 		List<Offer> order = new ArrayList<>(list.stream().sorted(Comparator.comparingInt(AutoAnvil::priority)).toList());
 		for (Offer offer : List.copyOf(order)) {
@@ -250,11 +339,11 @@ public class AutoAnvil {
 		}
 		// Everything goes on if it can. If the anvil would refuse, leave out as little as possible.
 		List<Offer> dropped = new ArrayList<>();
-		while (!tryPlan(base, books) && !order.isEmpty()) {
+		while (!tryPlan(base, books, most) && !order.isEmpty()) {
 			Offer without = null;
 			for (Offer offer : order.reversed()) {
 				chosen.remove(offer.index);
-				if (tryPlan(base, books)) {
+				if (tryPlan(base, books, most)) {
 					without = offer;
 					break;
 				}
@@ -267,14 +356,14 @@ public class AutoAnvil {
 			dropped.add(without);
 			if (solved) break;
 		}
-		leftOut = dropped;
+		return new Option(list, chosen, dropped, plan, planBooks);
 	}
 
-	private static boolean tryPlan(AnvilPlan.Piece base, List<AnvilPlan.Piece> books) {
+	private static boolean tryPlan(AnvilPlan.Piece base, List<AnvilPlan.Piece> books, int[] most) {
 		plan = null;
 		if (chosen.isEmpty()) return false;
 		planBooks = AnvilPlan.pick(base, books, goal(base));
-		plan = AnvilPlan.cheapest(rules, base, planBooks.stream().map(books::get).toList(), goal(base));
+		plan = AnvilPlan.cheapest(rules, base, planBooks.stream().map(books::get).toList(), goal(base), most);
 		return plan != null;
 	}
 
@@ -303,12 +392,27 @@ public class AutoAnvil {
 
 	// Doing it
 
-	private static void start(Minecraft mc) {
-		if (plan == null) return;
-		if (!menu.getCarried().isEmpty()) {
-			SMPost.say(mc, "Put down the item you're holding first.");
+	private static void press(Minecraft mc) {
+		if (lower == null) {
+			start(mc);
 			return;
 		}
+		asking = true;
+		dirty = true;
+	}
+
+	private static void answer(Minecraft mc, boolean combine) {
+		answer = combine;
+		start(mc);
+	}
+
+	private static void start(Minecraft mc) {
+		if (!menu.getCarried().isEmpty()) {
+			SMPost.say(mc, "Put down the item you're holding first.");
+			finish();
+			return;
+		}
+		asking = false;
 		wantedGear = at(gearSlot).copy();
 		for (int slot = 0; slot < RESULT; slot++) {
 			if (!at(slot).isEmpty()) click(mc, slot, ClickType.QUICK_MOVE);
@@ -322,7 +426,7 @@ public class AutoAnvil {
 		waited++;
 		switch (phase) {
 			case CLEARING -> {
-				if (waited < 5) return;
+				if (waited < 3) return;
 				if (!at(0).isEmpty() || !at(1).isEmpty()) {
 					stop(mc, "Combining stopped: make room in your inventory first.");
 					return;
@@ -339,7 +443,8 @@ public class AutoAnvil {
 				phase = Phase.CHECKING;
 			}
 			case CHECKING -> {
-				if (waited < 5) return;
+				// Give the server time to answer on the first one. If that goes well, the rest can go quickly.
+				if (step == 0 && waited < 6) return;
 				AnvilPlan.Node node = steps.get(step);
 				if (!matches(at(RESULT), node) || menu.getCost() != node.cost()) {
 					if (waited > 40) stop(mc, "Combining stopped: this anvil's price or result isn't what it should be.");
@@ -358,7 +463,7 @@ public class AutoAnvil {
 				phase = Phase.TAKEN;
 			}
 			case TAKEN -> {
-				if (waited < 5) return;
+				if (step == 0 && waited < 8) return;
 				AnvilPlan.Node node = steps.get(step);
 				if (!matches(at(places.get(node)), node)) {
 					if (waited > 40) stop(mc, "Combining stopped: the anvil didn't work. Is it in a claim?");
@@ -369,11 +474,15 @@ public class AutoAnvil {
 					phase = Phase.PLACING;
 					return;
 				}
-				mc.player.playSound(SoundEvents.PLAYER_LEVELUP, 1.0F, 1.0F);
-				stop(mc, "Done! " + wantedGear.getHoverName().getString() + " finished for " + node.total() + " levels.");
+				done(mc);
 			}
 			default -> { }
 		}
+	}
+
+	private static void done(Minecraft mc) {
+		mc.player.playSound(SoundEvents.PLAYER_LEVELUP, 1.0F, 1.0F);
+		stop(mc, "Done! " + wantedGear.getHoverName().getString() + " finished for " + steps.getLast().total() + " levels.");
 	}
 
 	/** The inputs are empty now, so find everything again and work out the final order. */
@@ -431,28 +540,41 @@ public class AutoAnvil {
 		List<Integer> colors = new ArrayList<>();
 		int total = plan == null ? 0 : plan.total();
 		boolean free = mc.player.hasInfiniteMaterials();
+		int lowTotal = lower == null || lower.plan == null ? Integer.MAX_VALUE : lower.plan.total();
 		boolean enough = free || mc.player.experienceLevel >= total;
+		boolean enoughLow = lowTotal < Integer.MAX_VALUE && (free || mc.player.experienceLevel >= lowTotal);
 		if (running) {
 			line(mc, text, colors, inside, "Combining " + Math.min(step + 1, Math.max(1, steps.size())) + " of " + Math.max(1, steps.size()), COLOR);
+		} else if (asking) {
+			line(mc, text, colors, inside, "These books can combine into " + names(raised) + ". Combine them?", 0xFFFFFFFF);
 		} else if (gear.isEmpty()) {
 			line(mc, text, colors, inside, "Put a tool or armor and its enchanted books in your inventory.", 0xFFA9ABB7);
+		} else if (plan == null && offers.isEmpty()) {
+			line(mc, text, colors, inside, "Nothing to add without combining to a higher level.", 0xFFA9ABB7);
 		} else if (plan == null) {
 			line(mc, text, colors, inside, "This item is too expensive for the anvil.", 0xFFFF7B72);
 		} else {
 			line(mc, text, colors, inside, "Levels needed: " + total, 0xFFFFFFFF);
-			if (!free) line(mc, text, colors, inside, "You have " + mc.player.experienceLevel, enough ? 0xFF7FDB9A : 0xFFFF7B72);
+			if (lowTotal < Integer.MAX_VALUE) line(mc, text, colors, inside, "Or " + lowTotal + " without combining to max", 0xFFECECF1);
+			if (!free) line(mc, text, colors, inside, "You have " + mc.player.experienceLevel, enough || enoughLow ? 0xFF7FDB9A : 0xFFFF7B72);
 			line(mc, text, colors, inside, "Adds " + names(offers.stream().filter(offer -> chosen.contains(offer.index)).toList()), 0xFFA9ABB7);
 			if (!leftOut.isEmpty()) line(mc, text, colors, inside, "Over the anvil's limit, so leaving out " + names(leftOut), 0xFFFFD24A);
+		}
+		if (!running && !free && damageLeft > 0) {
+			if (Config.get().anvilUses) line(mc, text, colors, inside, "Anvil: about " + Math.round(damageLeft / 0.12) + " uses left", 0xFFA9ABB7);
+			// Breaking on the very last use doesn't matter.
+			double risk = plan == null ? 0 : AnvilPlan.breakChance(damageLeft, plan.steps().size() - 1);
+			if (risk >= 0.1) line(mc, text, colors, inside, "Warning: " + Math.round(risk * 100) + "% chance the anvil breaks before this is done", risk >= 0.5 ? 0xFFFF7B72 : 0xFFFFD24A);
 		}
 
 		// One button for each kind of gear, plus one for anything else here that has books, like a bow.
 		int perRow = Math.max(1, (inside + 2) / 22);
 		List<Integer> others = gear.stream().filter(slot -> GearType.of(at(slot)) == null).toList();
-		int icons = running ? 0 : GearType.values().length + others.size();
+		int icons = running || asking ? 0 : GearType.values().length + others.size();
 		int iconRows = (icons + perRow - 1) / perRow;
-		boolean choice = !running && canChoose();
+		boolean choice = !running && !asking && canChoose();
 		boolean button = running || !gear.isEmpty();
-		int height = 20 + iconRows * 22 + (choice ? 22 : 0) + 4 + text.size() * 10 + 4 + (button ? 24 : 0);
+		int height = 20 + iconRows * 22 + (choice ? 22 : 0) + 4 + text.size() * 10 + 4 + (asking ? 68 : button ? 24 : 0);
 		int y = Math.max(8, Math.min((screen.height - 166) / 2, screen.height - 8 - height));
 		Panel panel = new Panel(x, y, width, height, text, colors);
 		widgets.add(panel);
@@ -492,9 +614,18 @@ public class AutoAnvil {
 		panel.textY = line + 4;
 		if (running) {
 			widgets.add(new FlatButton(x + 6, y + height - 24, inside, 18, "Stop", () -> stop(mc, "Combining stopped.")));
+		} else if (asking) {
+			int buttonY = y + height - 68;
+			widgets.add(new FlatButton(x + 6, buttonY, inside, 18, "Yes: " + total + " levels", () -> answer(mc, true)).accent(COLOR).enabled(enough));
+			String no = lowTotal == Integer.MAX_VALUE ? "No: nothing to add" : "No: " + lowTotal + " levels";
+			widgets.add(new FlatButton(x + 6, buttonY + 22, inside, 18, no, () -> answer(mc, false)).enabled(enoughLow));
+			widgets.add(new FlatButton(x + 6, buttonY + 44, inside, 18, "Cancel", () -> {
+				asking = false;
+				dirty = true;
+			}));
 		} else if (!gear.isEmpty()) {
 			boolean busy = Brewer.isRunning() || TradeFinder.isRunning();
-			widgets.add(new FlatButton(x + 6, y + height - 24, inside, 18, "Combine", () -> start(mc)).accent(COLOR).enabled(plan != null && enough && !busy));
+			widgets.add(new FlatButton(x + 6, y + height - 24, inside, 18, "Combine", () -> press(mc)).accent(COLOR).enabled(plan != null && (enough || enoughLow) && !busy));
 		}
 		buttons.addAll(widgets);
 	}

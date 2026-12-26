@@ -53,7 +53,10 @@ public class SMPost implements ClientModInitializer {
 		});
 
 		UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
-			if (level.isClientSide()) ChestMemory.onUse(Minecraft.getInstance(), hit.getBlockPos());
+			if (level.isClientSide()) {
+				ChestMemory.onUse(Minecraft.getInstance(), hit.getBlockPos());
+				AutoAnvil.onUse(Minecraft.getInstance(), hit.getBlockPos());
+			}
 			return InteractionResult.PASS;
 		});
 

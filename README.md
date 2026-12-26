@@ -73,6 +73,13 @@ items. If you have books for both Fortune and Silk Touch, choose one. For other 
 more common one, like Sharpness over Smite. Take armor off first, since an anvil can't reach what you're wearing. Books with curses are left alone. If
 the anvil breaks partway, open another one and press Combine again.
 
+Anvil > Options has two settings:
+
+- **Combine books to max level:** for servers that limit enchants. If two Protection III books could make Protection IV,
+  it can ask you (the default), always do it, or never do it.
+- **Uses left:** about how many more uses the anvil has. Every use has a 12% chance to damage it, so this is an average.
+  You also get a warning when the anvil has a real chance of breaking before it's done.
+
 ## Move things around
 
 General > Move and resize. Drag a piece to move it, scroll or drag its corner to resize it, right-click to reset it.
