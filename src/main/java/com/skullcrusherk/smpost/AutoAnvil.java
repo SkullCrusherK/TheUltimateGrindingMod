@@ -472,6 +472,7 @@ public class AutoAnvil {
 				dirty = true;
 				if (++step < steps.size()) {
 					phase = Phase.PLACING;
+					run(mc);
 					return;
 				}
 				done(mc);

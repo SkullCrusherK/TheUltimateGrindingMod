@@ -89,7 +89,7 @@ public class AnvilPlan {
 			}
 			for (int part = (set - 1) & set; part > 0; part = (part - 1) & set) {
 				for (Node left : merged.get(part)) {
-					for (Node right : merged.get(set ^ part)) keep(choices, combine(rules, left, right, false), most);
+					for (Node right : merged.get(set ^ part)) keep(choices, combine(rules, left, right, false));
 				}
 			}
 			merged.add(choices);
@@ -98,7 +98,10 @@ public class AnvilPlan {
 			if (set == 0) items.add(new Node(item.levels, item.work, 0, 0, -1, null, null));
 			for (int part = set; part > 0; part = (part - 1) & set) {
 				for (Node left : onItem.get(set ^ part)) {
-					for (Node right : merged.get(part)) keep(items, combine(rules, left, right, true), most);
+					for (Node right : merged.get(part)) {
+						Node node = combine(rules, left, right, true);
+						if (node != null && within(node, most)) keep(items, node);
+					}
 				}
 			}
 			onItem.add(items);
@@ -113,13 +116,17 @@ public class AnvilPlan {
 		return best;
 	}
 
-	/** Add a choice unless another one gives the same enchantments for no more levels and no more penalty. */
-	private static void keep(List<Node> choices, Node node, int[] most) {
-		if (node == null) return;
-		// Levels never go back down, so one that's already too high can't work out.
+	/** Only checked on the item: a book can go higher if that enchantment gets refused by the item anyway. */
+	private static boolean within(Node node, int[] most) {
 		for (int e = 0; e < most.length; e++) {
-			if (node.levels[e] > most[e]) return;
+			if (node.levels[e] > most[e]) return false;
 		}
+		return true;
+	}
+
+	/** Add a choice unless another one gives the same enchantments for no more levels and no more penalty. */
+	private static void keep(List<Node> choices, Node node) {
+		if (node == null) return;
 		for (Node other : choices) {
 			if (other.total <= node.total && other.work <= node.work && Arrays.equals(other.levels, node.levels)) return;
 		}
