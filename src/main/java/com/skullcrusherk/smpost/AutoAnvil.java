@@ -442,7 +442,7 @@ public class AutoAnvil {
 			line(mc, text, colors, inside, "Levels needed: " + total, 0xFFFFFFFF);
 			if (!free) line(mc, text, colors, inside, "You have " + mc.player.experienceLevel, enough ? 0xFF7FDB9A : 0xFFFF7B72);
 			line(mc, text, colors, inside, "Adds " + names(offers.stream().filter(offer -> chosen.contains(offer.index)).toList()), 0xFFA9ABB7);
-			if (!leftOut.isEmpty()) line(mc, text, colors, inside, "Too expensive to add " + names(leftOut), 0xFFFFD24A);
+			if (!leftOut.isEmpty()) line(mc, text, colors, inside, "Over the anvil's limit, so leaving out " + names(leftOut), 0xFFFFD24A);
 		}
 
 		// One button for each kind of gear, plus one for anything else here that has books, like a bow.

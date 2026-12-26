@@ -67,7 +67,7 @@ them in a stand, then fills more. Potions that don't fit in your inventory stay 
 
 ## Auto anvil
 
-Open an anvil with a tool or armor piece and its enchanted books in your inventory. The panel on the right shows what
+Open an anvil with a tool or armor piece and its enchanted books in your inventory. The panel on the right shows
 the total levels it takes, and Combine puts on every book that fits, in the cheapest order. Click a gear icon to switch
 items. If you have books for both Fortune and Silk Touch, choose one. For other books that can't go together, it uses the
 more common one, like Sharpness over Smite. Take armor off first, since an anvil can't reach what you're wearing. Books with curses are left alone. If
