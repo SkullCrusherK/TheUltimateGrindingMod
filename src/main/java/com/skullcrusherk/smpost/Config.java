@@ -14,6 +14,8 @@ public class Config {
 	public boolean hud = true;
 	/** Color blocks from green to red as they break, instead of cracks. */
 	public boolean miningColors = true;
+	/** Draw an outline around cobwebs. */
+	public boolean boxedCobwebs = true;
 	public boolean clearNether = true;
 	public boolean clearWater = true;
 	public boolean clearLava = true;

@@ -37,6 +37,7 @@ public class SMPost implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
 		Config.load();
+		BoxedCobwebs.register();
 
 		KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("smpost", "main"));
 		menuKey = key("menu", GLFW.GLFW_KEY_O, category);

@@ -16,6 +16,7 @@ Points you to your next SMP goal. A client-side Fabric mod for Minecraft 1.21.11
 
 - **Mining colors:** blocks fade from green to red as anyone breaks them. Useful in mole PvP to know when cobwebs are
   about to break. Walls still hide them.
+- **Boxed cobwebs:** draws an outline around each web, so you can tell who's inside it. Walls still hide them.
 - **Clear nether, water, lava and powder snow:** turns off the fog in each one. Blindness and darkness still work.
 - **Bigger dropped items:** search for an item and choose how big it looks on the ground, up to 4x.
   Dragon eggs and elytras start at 2x. Only you see it.
@@ -92,3 +93,8 @@ in your `mods` folder with Fabric API, and delete older SMPost or GrindKit jars.
 ## Build it yourself
 
 Install JDK 25, then run `sh gradlew build` (Windows: `gradlew.bat build`). The jar lands in `build/libs`.
+
+## License
+
+The code is CC0. The boxed cobweb model and textures were made by someone else and are included with their permission,
+so CC0 doesn't cover them.

@@ -70,6 +70,8 @@ public class SettingsScreen extends MenuScreen {
 		List<Setting> all = new ArrayList<>();
 		all.add(new Setting(Section.OVERLAYS, "Mining colors", "Mole PvP: see when cobwebs will break", config.miningColors, on -> config.miningColors = on)
 				.detail("Blocks fade from green to red as they break. This is useful in mole PvP to know when cobwebs are about to break."));
+		all.add(new Setting(Section.OVERLAYS, "Boxed cobwebs", "See who's inside a web and who isn't", config.boxedCobwebs, BoxedCobwebs::set)
+				.detail("Draws an outline around each cobweb, so you can tell whether players are in or out of it. Walls still hide them."));
 		add(all, Section.OVERLAYS, "Clear nether", "No fog in the Nether", config.clearNether, on -> config.clearNether = on);
 		add(all, Section.OVERLAYS, "Clear water", "No fog underwater", config.clearWater, on -> config.clearWater = on);
 		add(all, Section.OVERLAYS, "Clear lava", "No fog in lava", config.clearLava, on -> config.clearLava = on);
