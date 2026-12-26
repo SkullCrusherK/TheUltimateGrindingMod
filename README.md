@@ -62,6 +62,13 @@ can't reach the ones it's using.
 Bring water bottles, or empty bottles with a water source in reach. It fills only as many as you have room for, puts
 them in a stand, then fills more. Potions that don't fit in your inventory stay in the stands.
 
+## Auto anvil
+
+Open an anvil with a tool or armor piece and its enchanted books in your inventory. The panel on the right shows what
+the books can add and the total levels it takes in the cheapest order. Uncheck anything you don't want, then press
+Combine. Take armor off first, since an anvil can't reach what you're wearing. Books with curses are left alone. If
+the anvil breaks partway, open another one and press Combine again.
+
 ## Move things around
 
 General > Move and resize. Drag a piece to move it, scroll or drag its corner to resize it, right-click to reset it.

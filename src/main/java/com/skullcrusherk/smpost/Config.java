@@ -18,6 +18,8 @@ public class Config {
 	public boolean clearWater = true;
 	public boolean clearLava = true;
 	public boolean clearPowderSnow = true;
+	/** Show the auto anvil panel next to anvils. */
+	public boolean autoAnvil = true;
 	/** Draw chosen dropped items bigger. */
 	public boolean bigItems = true;
 	/** How big, by item id. */

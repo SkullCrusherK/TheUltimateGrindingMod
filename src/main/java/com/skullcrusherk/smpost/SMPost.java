@@ -59,6 +59,7 @@ public class SMPost implements ClientModInitializer {
 
 		ScreenEvents.AFTER_INIT.register((mc, screen, width, height) -> {
 			ChestSearch.addBar(mc, screen, width, height);
+			AutoAnvil.attach(screen);
 			if (screen instanceof MerchantScreen && lastVillager != null && Job.ofFresh(lastVillager) != null) {
 				Villager villager = lastVillager;
 				Screens.getButtons(screen).add(Button.builder(Component.literal("Choose trade..."), b -> {
@@ -100,6 +101,7 @@ public class SMPost implements ClientModInitializer {
 				Goals.clear();
 				TradeFinder.reset();
 				Brewer.reset();
+				AutoAnvil.reset();
 				return;
 			}
 			RestockTracker.tick(mc, lastVillager);
@@ -109,6 +111,7 @@ public class SMPost implements ClientModInitializer {
 			if (Config.get().cureTimer) CureTimer.tick(mc);
 			TradeFinder.tick(mc);
 			Brewer.tick(mc);
+			AutoAnvil.tick(mc);
 			ChestMemory.tick(mc);
 			ChestSearch.tick(mc);
 		});

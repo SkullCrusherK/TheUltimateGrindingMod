@@ -113,6 +113,9 @@ public class SettingsScreen extends MenuScreen {
 
 		all.add(new Setting(Section.BREWING, "Auto brewer", "Brews potions in up to 10 stands", null, null, "Open", () -> open(Section.BREWING)));
 
+		all.add(new Setting(Section.ANVIL, "Auto anvil", "Open an anvil to use it", config.autoAnvil, on -> config.autoAnvil = on)
+				.detail("Puts the enchanted books in your inventory on a tool or armor piece in the cheapest order, and shows the levels you need."));
+
 		all.add(new Setting(Section.GENERAL, "Move and resize", "Put what's on screen where you want it", null, null, "Edit", () -> minecraft.setScreen(new HudEditorScreen(this))));
 		add(all, Section.GENERAL, "Show on screen", "Everything SMPost draws while you play. Key: " + SMPost.hudKeyName(), config.hud, on -> config.hud = on);
 		return all;
