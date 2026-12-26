@@ -5,6 +5,8 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.alchemy.Potions;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -15,7 +17,7 @@ import java.util.function.Predicate;
 /** Pick a potion and an amount, see what it takes, and start. */
 public class BrewScreen extends MenuScreen {
 	/** One line of the shopping list. Fuel is only a "maybe", since stands often have some already. */
-	private record Need(String name, int have, int need, boolean maybe) {
+	private record Need(String name, int have, int need, boolean maybe, List<ItemStack> find) {
 		boolean met() {
 			return maybe || have >= need;
 		}
@@ -27,6 +29,9 @@ public class BrewScreen extends MenuScreen {
 	private static Brew.Form form = Brew.Form.DRINK;
 	private static int amount = 3;
 	private static int maxStands = Brewer.MAX_STANDS;
+
+	private static final int NEED_LINE = 11;
+	private static final int FIND_WIDTH = 28;
 
 	private int middle;
 	private List<Need> needs = List.of();
@@ -69,24 +74,28 @@ public class BrewScreen extends MenuScreen {
 	private void update() {
 		standsFound = Math.min(Brewer.MAX_STANDS, Brewer.standsInReach(minecraft).size());
 		List<Need> list = new ArrayList<>();
-		int filled = count(Brewer::isWater);
-		int glass = count(stack -> stack.is(Items.GLASS_BOTTLE));
-		list.add(new Need("Bottles, water or empty", filled + glass, amount, false));
+		// Leave out what the potions already brewing still need.
+		Map<Item, Integer> reserved = Brewer.reserved();
+		int allGlass = count(stack -> stack.is(Items.GLASS_BOTTLE));
+		int bottles = Math.max(0, count(Brewer::isWater) + allGlass - Brewer.reservedBottles());
+		int filled = Math.min(bottles, Math.max(0, count(Brewer::isWater) - Brewer.reservedBottles()));
+		int glass = bottles - filled;
+		list.add(new Need("Bottles, water or empty", bottles, amount, false, List.of(PotionContents.createItemStack(Items.POTION, Potions.WATER), new ItemStack(Items.GLASS_BOTTLE))));
 		toFill = Math.max(0, Math.min(glass, amount - filled));
 		water = toFill == 0 || Reach.water(minecraft) != null;
 		// Potions take the place of water bottles. Empty bottles stack, so once filled they need more slots.
-		room = Brewer.freeSlots(minecraft.player.getInventory()) + Math.min(filled, amount);
-		if (toFill == glass) {
+		room = Brewer.freeSlots(minecraft.player.getInventory()) + Math.min(filled, amount) - Brewer.potionsInStands();
+		if (toFill == allGlass) {
 			for (int slot = 0; slot < Inventory.INVENTORY_SIZE; slot++) {
 				if (minecraft.player.getInventory().getItem(slot).is(Items.GLASS_BOTTLE)) room++;
 			}
 		}
 		Map<Item, Integer> items = new LinkedHashMap<>();
 		for (Item item : steps()) items.merge(item, batches(), Integer::sum);
-		items.forEach((item, need) -> list.add(new Need(new ItemStack(item).getHoverName().getString(), count(stack -> stack.is(item)), need, false)));
+		items.forEach((item, need) -> list.add(new Need(new ItemStack(item).getHoverName().getString(), Math.max(0, count(stack -> stack.is(item)) - reserved.getOrDefault(item, 0)), need, false, List.of(new ItemStack(item)))));
 		// One blaze powder lasts a stand 20 steps.
-		int spare = count(stack -> stack.is(Items.BLAZE_POWDER)) - items.getOrDefault(Items.BLAZE_POWDER, 0);
-		list.add(new Need("Fuel (blaze powder)", Math.max(0, spare), Math.max(1, standsUsed()), true));
+		int spare = count(stack -> stack.is(Items.BLAZE_POWDER)) - items.getOrDefault(Items.BLAZE_POWDER, 0) - reserved.getOrDefault(Items.BLAZE_POWDER, 0);
+		list.add(new Need("Fuel (blaze powder)", Math.max(0, spare), Math.max(1, standsUsed()), true, List.of(new ItemStack(Items.BLAZE_POWDER))));
 		needs = list;
 	}
 
@@ -99,7 +108,7 @@ public class BrewScreen extends MenuScreen {
 		super.tick();
 		if (minecraft.player == null || ++age % 5 != 0) return;
 		update();
-		String state = needs + " " + standsFound + " " + water + " " + Brewer.isRunning();
+		String state = needs + " " + standsFound + " " + water + " " + Brewer.runs().stream().map(Brewer.Run::progress).toList();
 		if (!state.equals(lastState)) {
 			lastState = state;
 			refresh();
@@ -110,7 +119,7 @@ public class BrewScreen extends MenuScreen {
 	protected void buildRows() {
 		update();
 		middle = left + Math.min(130, (right - left) * 2 / 5);
-		list(List.of(Brew.values()), 1, left, middle - 8, top, bottom, 18, (choice, x, y, cell) -> {
+		list(List.of(Brew.values()), 1, left, middle - 8, top, bottom - Brewer.runs().size() * 22, 18, (choice, x, y, cell) -> {
 			FlatButton button = new FlatButton(x, y, cell, 18, choice.label, () -> {
 				brew = choice;
 				if (!brew.allows(power)) power = Brew.Power.NORMAL;
@@ -152,17 +161,37 @@ public class BrewScreen extends MenuScreen {
 		stepper(middle + half + GAP, y, half, maxStands + (maxStands == 1 ? " stand" : " stands"), "The most stands to use at once",
 				() -> maxStands = Math.max(1, maxStands - 1), () -> maxStands = Math.min(Brewer.MAX_STANDS, maxStands + 1));
 
-		if (Brewer.isRunning()) {
-			row(new FlatButton(middle, bottom - 20, right - middle, 20, "Stop", () -> {
-				Brewer.stop(minecraft, "Brewing stopped. Anything still brewing is in the stands.");
-				refresh();
-			}));
-		} else {
-			row(new FlatButton(middle, bottom - 20, right - middle, 20, "Start", () -> {
-				minecraft.setScreen(null);
-				Brewer.start(minecraft, potionName(), steps(), batches(), maxStands);
-			}).accent(section.color).enabled(ready()));
+		int line = top + 77;
+		for (Need need : needs) {
+			if (canFind(need)) row(new FlatButton(right - FIND_WIDTH, line - 1, FIND_WIDTH, 10, "Find", () -> find(need)).hint("Light up nearby chests with this"));
+			line += NEED_LINE;
 		}
+
+		// What's brewing now, under the potions.
+		List<Brewer.Run> runs = Brewer.runs();
+		for (int i = 0; i < runs.size(); i++) {
+			Brewer.Run run = runs.get(i);
+			row(new FlatButton(left, bottom - (runs.size() - i) * 22 + 4, middle - 8 - left, 18, "x  " + run.progress(), () -> {
+				Brewer.end(minecraft, run, "Stopped brewing " + run.name + ". Anything still brewing is in the stands.");
+				refresh();
+			}).left().accent(section.color).hint(run.status() + ". Click to stop it."));
+		}
+
+		boolean full = runs.size() >= Brewer.MAX_RUNS;
+		row(new FlatButton(middle, bottom - 20, right - middle, 20, full ? "Wait for one to finish" : runs.isEmpty() ? "Start" : "Start this one too", () -> {
+			minecraft.setScreen(null);
+			Brewer.start(minecraft, potionName(), steps(), batches(), maxStands);
+		}).accent(section.color).enabled(ready() && !full));
+	}
+
+	private boolean canFind(Need need) {
+		return need.have < need.need && (!need.maybe || need.have == 0);
+	}
+
+	private void find(Need need) {
+		if (!Config.get().chestSearch) notice("Turn on search in the Search section first");
+		else if (ChestSearch.find(minecraft, need.name, need.find)) minecraft.setScreen(null);
+		else notice("Not in any chest you've opened nearby");
 	}
 
 	private void stepper(int x, int y, int width, String text, String hint, Runnable less, Runnable more) {
@@ -182,25 +211,21 @@ public class BrewScreen extends MenuScreen {
 		super.render(graphics, mouseX, mouseY, delta);
 		int space = right - middle;
 		int y = top + 66;
-		if (Brewer.isRunning()) {
-			graphics.drawString(font, FlatButton.fit(font, Brewer.status(), space), middle, y, section.color);
-			return;
-		}
-
 		graphics.drawString(font, "You need:", middle, y, 0xFFA9ABB7);
 		y += 11;
 		for (Need need : needs) {
+			int end = canFind(need) ? right - FIND_WIDTH - 4 : right;
 			String amountText = need.maybe ? need.have > 0 ? "\u2714" : "if empty" : Math.min(need.have, 999) + "/" + need.need;
 			int color = need.maybe && need.have == 0 ? 0xFFFFD24A : need.met() ? 0xFF7FDB9A : 0xFFFF7B72;
-			graphics.drawString(font, FlatButton.fit(font, need.name, space - font.width(amountText) - 6), middle, y, color);
-			graphics.drawString(font, amountText, right - font.width(amountText), y, color);
-			y += 10;
+			graphics.drawString(font, FlatButton.fit(font, need.name, end - middle - font.width(amountText) - 6), middle, y, color);
+			graphics.drawString(font, amountText, end - font.width(amountText), y, color);
+			y += NEED_LINE;
 		}
 
 		String summary;
 		int color = 0xFFFF7B72;
 		if (standsFound == 0) {
-			summary = "No brewing stands in reach";
+			summary = Brewer.isRunning() ? "No free brewing stands in reach" : "No brewing stands in reach";
 		} else if (!water) {
 			summary = "No water in reach to fill bottles";
 		} else if (toFill > 0 && room < amount) {

@@ -12,9 +12,10 @@ import java.util.List;
 public class RerollScreen extends MenuScreen {
 	private static final List<String> STEPS = List.of(
 			"Find a new villager with a job that nobody has traded with.",
-			"Stand close to it and its job block. For librarians, that's a lectern.",
-			"Hold a spare job block in your offhand, and keep an axe and pickaxe in your hotbar.",
-			"Choose what you want. The block gets broken and replaced until the villager has it.",
+			"Have at least 2 of its workstation, which is a lectern for librarians: one placed, and a spare in your offhand.",
+			"Stand near both the villager and its workstation, with no blocks in between.",
+			"Keep an axe and pickaxe in your hotbar.",
+			"Choose what you want. The workstation gets broken, then placed back in the same spot, until the villager has it.",
 			"Trade with the villager once to keep it for good.");
 
 	private final List<FormattedCharSequence> info = new ArrayList<>();

@@ -28,7 +28,9 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Predicate;
 
 /**
@@ -37,6 +39,8 @@ import java.util.function.Predicate;
  */
 public class Brewer {
 	public static final int MAX_STANDS = 10;
+	/** How many different potions can brew at the same time. */
+	public static final int MAX_RUNS = 3;
 	/** Bottles and potions don't stack, so this is about what an inventory holds. */
 	public static final int MAX_POTIONS = 30;
 
@@ -65,32 +69,54 @@ public class Brewer {
 
 	private enum Phase { IDLE, NEXT, FILLING, OPENING, LOOKING, CLICKING, STARTING }
 
+	/** One order: a potion, how many, and the stands making it. */
+	public static class Run {
+		final String name;
+		final List<Item> steps;
+		List<Stand> stands = new ArrayList<>();
+		/** Other stands in reach, for when one of ours turns out to be in use. */
+		final Deque<BlockPos> spares = new ArrayDeque<>();
+		int batches;
+		int started;
+		int finished;
+		long endsAt;
+		int openTries;
+		int emptyVisits;
+		/** Potions that stayed in the stands because the inventory was full. */
+		int leftBehind;
+		/** Set when bottles couldn't be filled for every batch. */
+		boolean cutShort;
+
+		Run(String name, List<Item> steps, int batches) {
+			this.name = name;
+			this.steps = steps;
+			this.batches = batches;
+		}
+
+		/** Like "Swiftness 3/9". */
+		public String progress() {
+			return name + " " + finished * 3 + "/" + batches * 3;
+		}
+
+		public String status() {
+			long seconds = Math.max(0, endsAt - now) / 20;
+			return "Brewing " + name + ": " + finished * 3 + "/" + batches * 3 + ", " + (seconds > 0 ? "about " + clock(seconds) + " left" : "almost done");
+		}
+	}
+
 	private static Phase phase = Phase.IDLE;
-	private static List<Item> steps = List.of();
-	private static List<Stand> stands = new ArrayList<>();
-	/** Other stands in reach, for when one of ours turns out to be in use. */
-	private static final Deque<BlockPos> spares = new ArrayDeque<>();
+	private static final List<Run> runs = new ArrayList<>();
+	/** The run whose stand we're at. Only one stand can be open at a time, so the runs take turns. */
+	private static Run active;
 	private static Stand current;
 	private static BrewingStandMenu menu;
 	private static final Deque<Runnable> clicks = new ArrayDeque<>();
 	/** What to do once the clicks are done. */
 	private static Runnable after;
 
-	private static String name = "";
-	private static int batches;
-	private static int started;
-	private static int finished;
 	private static long now;
-	private static long endsAt;
 	private static int waited;
-	private static int openTries;
-
-	/** Potions that stayed in the stands because the inventory was full. */
-	private static int leftBehind;
-	/** Set when bottles couldn't be filled for every batch. */
-	private static boolean cutShort;
 	private static int fillTo;
-	private static int emptyVisits;
 	/** The hotbar slot to go back to after filling bottles, and the slot its item was swapped into. */
 	private static int homeSlot = -1;
 	private static int swappedWith = -1;
@@ -99,21 +125,54 @@ public class Brewer {
 		return phase != Phase.IDLE;
 	}
 
-	public static String status() {
-		long seconds = Math.max(0, endsAt - now) / 20;
-		return "Brewing " + name + ": " + finished * 3 + "/" + batches * 3 + ", " + (seconds > 0 ? "about " + clock(seconds) + " left" : "almost done");
+	public static List<Run> runs() {
+		return runs;
+	}
+
+	/** What the runs in progress still need, so a new one doesn't count on the same items. */
+	public static Map<Item, Integer> reserved() {
+		Map<Item, Integer> items = new HashMap<>();
+		for (Run run : runs) {
+			for (Item item : run.steps) items.merge(item, run.batches - run.started, Integer::sum);
+			for (Stand stand : run.stands) {
+				if (!stand.busy) continue;
+				for (Item item : run.steps.subList(Math.min(stand.step, run.steps.size()), run.steps.size())) items.merge(item, 1, Integer::sum);
+			}
+		}
+		return items;
+	}
+
+	/** Water or empty bottles the runs in progress still need. */
+	public static int reservedBottles() {
+		int total = 0;
+		for (Run run : runs) {
+			total += (run.batches - run.started) * 3;
+			for (Stand stand : run.stands) {
+				if (stand.loading) total += 3 - stand.loaded;
+			}
+		}
+		return total;
+	}
+
+	/** Potions in the stands right now, which will need room in the inventory. */
+	public static int potionsInStands() {
+		return runs.stream().flatMap(run -> run.stands.stream()).filter(stand -> stand.busy).mapToInt(stand -> stand.loaded).sum();
+	}
+
+	private static boolean inUse(BlockPos pos) {
+		return runs.stream().anyMatch(run -> run.stands.stream().anyMatch(stand -> stand.pos.equals(pos)));
 	}
 
 	public static String clock(long seconds) {
 		return String.format("%d:%02d", seconds / 60, seconds % 60);
 	}
 
-	/** Brewing stands we can click from here, nearest first. Ones behind a wall don't count. */
+	/** Brewing stands we can click from here, nearest first. Ones behind a wall, or already brewing for us, don't count. */
 	public static List<BlockPos> standsInReach(Minecraft mc) {
 		List<BlockPos> found = new ArrayList<>();
 		BlockPos center = mc.player.blockPosition();
 		for (BlockPos pos : BlockPos.betweenClosed(center.offset(-5, -4, -5), center.offset(5, 6, 5))) {
-			if (mc.level.getBlockState(pos).is(Blocks.BREWING_STAND) && Reach.stand(mc, pos) != null) found.add(pos.immutable());
+			if (mc.level.getBlockState(pos).is(Blocks.BREWING_STAND) && !inUse(pos) && Reach.stand(mc, pos) != null) found.add(pos.immutable());
 		}
 		found.sort(Comparator.comparingDouble(pos -> pos.distToCenterSqr(mc.player.position())));
 		return found;
@@ -158,45 +217,56 @@ public class Brewer {
 			SMPost.say(mc, "Stop the reroller first.");
 			return;
 		}
+		if (runs.size() >= MAX_RUNS) return;
 		List<BlockPos> found = standsInReach(mc);
 		if (found.isEmpty()) {
-			SMPost.say(mc, "No brewing stands in reach.");
+			SMPost.say(mc, runs.isEmpty() ? "No brewing stands in reach." : "No free brewing stands in reach.");
 			return;
 		}
-		name = potionName;
-		steps = List.copyOf(ingredients);
-		batches = batchCount;
+		int water = Math.max(0, count(mc.player.getInventory(), Brewer::isWater) - reservedBottles());
+		Run run = new Run(potionName, List.copyOf(ingredients), batchCount);
 		int using = Math.min(found.size(), Math.min(standCount, batchCount));
-		stands = new ArrayList<>(found.subList(0, using).stream().map(Stand::new).toList());
-		spares.clear();
-		spares.addAll(found.subList(using, found.size()));
-		started = 0;
-		finished = 0;
-		now = 0;
-		openTries = 0;
-		leftBehind = 0;
-		cutShort = false;
-		emptyVisits = 0;
-		int toFill = Math.max(0, batches * 3 - count(mc.player.getInventory(), Brewer::isWater));
-		endsAt = seconds(steps.size(), batches, stands.size()) * 20 + (long) toFill * FILL_TICKS;
-		phase = Phase.NEXT;
-		SMPost.say(mc, "Brewing " + batches * 3 + " " + name + ". Don't move around! Press " + SMPost.pickKeyName() + " to stop.");
+		run.stands.addAll(found.subList(0, using).stream().map(Stand::new).toList());
+		run.spares.addAll(found.subList(using, found.size()));
+		run.endsAt = now + seconds(run.steps.size(), batchCount, using) * 20 + (long) Math.max(0, batchCount * 3 - water) * FILL_TICKS;
+		runs.add(run);
+		if (phase == Phase.IDLE) phase = Phase.NEXT;
+		SMPost.say(mc, "Brewing " + batchCount * 3 + " " + potionName + ". Don't move around! Press " + SMPost.pickKeyName() + " to stop.");
 		// Also above the hotbar, where it's hard to miss.
 		mc.player.displayClientMessage(Component.literal("Don't move around while it brews!").withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD), true);
 	}
 
+	/** Stop every run. */
 	public static void stop(Minecraft mc, String why) {
 		close(mc);
 		putBack(mc);
 		reset();
+		tell(mc, why);
+	}
+
+	/** Finish or stop one run. The others carry on. */
+	public static void end(Minecraft mc, Run run, String why) {
+		runs.remove(run);
+		if (run == active) {
+			close(mc);
+			putBack(mc);
+			active = null;
+			current = null;
+			phase = Phase.NEXT;
+		}
+		if (runs.isEmpty()) reset();
+		tell(mc, why);
+	}
+
+	private static void tell(Minecraft mc, String why) {
 		SMPost.say(mc, why);
 		if (!mc.isWindowActive()) GLFW.glfwRequestWindowAttention(mc.getWindow().handle());
 	}
 
 	public static void reset() {
 		phase = Phase.IDLE;
-		stands = new ArrayList<>();
-		spares.clear();
+		runs.clear();
+		active = null;
 		current = null;
 		menu = null;
 		clicks.clear();
@@ -212,19 +282,19 @@ public class Brewer {
 		now++;
 		if (SMPost.onHold(mc)) return;
 		LocalPlayer player = mc.player;
-		boolean any = false;
-		for (Stand stand : stands) {
-			if (Reach.stand(mc, stand.pos) != null) {
-				any = true;
-			} else if (stand.busy) {
-				any = false;
-				break;
+		for (Run run : List.copyOf(runs)) {
+			boolean any = false;
+			for (Stand stand : run.stands) {
+				if (Reach.stand(mc, stand.pos) != null) {
+					any = true;
+				} else if (stand.busy) {
+					any = false;
+					break;
+				}
 			}
-		}
-		if (!any) {
-			boolean brewing = stands.stream().anyMatch(stand -> stand.busy);
-			stop(mc, "Brewing stopped: no brewing stands in reach." + (brewing ? " Anything still brewing is in the stands." : ""));
-			return;
+			if (any) continue;
+			boolean brewing = run.stands.stream().anyMatch(stand -> stand.busy);
+			end(mc, run, "Brewing " + run.name + " stopped: no brewing stands in reach." + (brewing ? " Anything still brewing is in the stands." : ""));
 		}
 
 		switch (phase) {
@@ -232,8 +302,8 @@ public class Brewer {
 			case FILLING -> fill(mc, player);
 			case OPENING -> {
 				if (++waited > 40) {
-					if (++openTries >= 4) {
-						stop(mc, "A brewing stand won't open. Is it in a claim?");
+					if (++active.openTries >= 4) {
+						end(mc, active, "A brewing stand won't open. Is it in a claim?");
 						return;
 					}
 					phase = Phase.NEXT;
@@ -246,7 +316,7 @@ public class Brewer {
 			}
 			case CLICKING -> {
 				if (player.containerMenu != menu) {
-					stop(mc, "Brewing stopped: the stand was closed.");
+					end(mc, active, "Brewing stopped: the stand was closed.");
 				} else if (!clicks.isEmpty()) {
 					clicks.poll().run();
 				} else {
@@ -259,34 +329,44 @@ public class Brewer {
 					current.step++;
 					leave(mc);
 				} else if (++waited > 30) {
-					stop(mc, "A stand didn't start brewing. Check that it has blaze powder.");
+					end(mc, active, "A stand didn't start brewing. Check that it has blaze powder.");
 				}
 			}
 			default -> { }
 		}
 	}
 
+	/** Wait while the player has a chest or an SMPost menu open, like when they're setting up another potion. */
+	private static boolean busyWithMenu(Minecraft mc, LocalPlayer player) {
+		return mc.screen instanceof AbstractContainerScreen<?> || mc.screen instanceof MenuScreen || player.containerMenu != player.inventoryMenu;
+	}
+
 	/** Pick the stand that needs us next, and open it. */
 	private static void next(Minecraft mc, LocalPlayer player) {
-		// Don't pull a window away from the player.
-		if (mc.screen instanceof AbstractContainerScreen<?> || player.containerMenu != player.inventoryMenu || player.isShiftKeyDown()) return;
+		if (busyWithMenu(mc, player) || player.isShiftKeyDown()) return;
 
 		Stand best = null;
-		for (Stand stand : stands) {
-			if (stand.loading) {
-				// Finish filling one before looking after the others.
+		Run owner = null;
+		for (Run run : runs) {
+			for (Stand stand : run.stands) {
+				if (!stand.loading) {
+					if (!stand.busy && (run.started >= run.batches || Reach.stand(mc, stand.pos) == null)) continue;
+					if (stand.readyAt > now || best != null && (best.loading || stand.readyAt >= best.readyAt)) continue;
+				} else if (best != null && best.loading) {
+					continue;
+				}
+				// One that's still getting its bottles goes first.
 				best = stand;
-				break;
+				owner = run;
 			}
-			if (!stand.busy && (started >= batches || Reach.stand(mc, stand.pos) == null)) continue;
-			if (stand.readyAt <= now && (best == null || stand.readyAt < best.readyAt)) best = stand;
 		}
 		if (best == null) return;
+		active = owner;
+		current = best;
 		if (!mc.level.getBlockState(best.pos).is(Blocks.BREWING_STAND)) {
-			stop(mc, "Brewing stopped: a stand is gone.");
+			end(mc, active, "Brewing stopped: a stand is gone.");
 			return;
 		}
-		current = best;
 		if ((!best.busy || best.loading) && !bottlesReady(mc, player)) return;
 		open(mc, player);
 	}
@@ -310,7 +390,7 @@ public class Brewer {
 		if (water >= want) return true;
 		if (count(player.getInventory(), Brewer::isGlass) == 0) {
 			if (water > 0 && water + current.loaded >= 3) return true;
-			stop(mc, "Ran out of bottles.");
+			end(mc, active, "Ran out of bottles.");
 			return false;
 		}
 		if (bottleSlot(player.getInventory()) >= 0) {
@@ -321,19 +401,19 @@ public class Brewer {
 		}
 		if (water > 0) return true;
 		// No room for even one filled bottle.
-		if (current.loading || stands.stream().noneMatch(stand -> stand.busy)) {
-			stop(mc, "Brewing stopped: no room to fill bottles. Empty a slot first.");
+		if (current.loading || active.stands.stream().noneMatch(stand -> stand.busy)) {
+			end(mc, active, "Brewing stopped: no room to fill bottles. Empty a slot first.");
 		} else {
 			// Finish what's already brewing.
-			batches = started;
-			cutShort = true;
+			active.batches = active.started;
+			active.cutShort = true;
 		}
 		return false;
 	}
 
 	/** Fill one bottle at a time, until this stand has enough or the inventory has no room for another. */
 	private static void fill(Minecraft mc, LocalPlayer player) {
-		if (mc.screen instanceof AbstractContainerScreen<?> || player.containerMenu != player.inventoryMenu) return;
+		if (busyWithMenu(mc, player)) return;
 		if (++waited % FILL_TICKS != 0) return;
 		Inventory inventory = player.getInventory();
 		if (count(inventory, Brewer::isWater) >= fillTo || bottleSlot(inventory) < 0) {
@@ -343,7 +423,7 @@ public class Brewer {
 		}
 		BlockHitResult water = Reach.water(mc);
 		if (water == null) {
-			stop(mc, "No water in reach to fill bottles.");
+			end(mc, active, "No water in reach to fill bottles.");
 			return;
 		}
 		if (!canFill(inventory, player.getMainHandItem())) holdBottle(mc, player);
@@ -394,7 +474,7 @@ public class Brewer {
 		if (phase != Phase.OPENING) return false;
 		menu = MenuType.BREWING_STAND.create(containerId, mc.player.getInventory());
 		mc.player.containerMenu = menu;
-		openTries = 0;
+		active.openTries = 0;
 		waited = 0;
 		phase = Phase.LOOKING;
 		return true;
@@ -421,7 +501,7 @@ public class Brewer {
 			current.busy = true;
 			current.loading = true;
 			current.step = 0;
-			started++;
+			active.started++;
 		}
 		if (current.loading) {
 			load(mc, bottles);
@@ -429,10 +509,10 @@ public class Brewer {
 		}
 
 		if (bottles < 3) {
-			stop(mc, "Brewing stopped: potions are missing from a stand.");
+			end(mc, active, "Brewing stopped: potions are missing from a stand.");
 			return;
 		}
-		if (current.step < steps.size()) {
+		if (current.step < active.steps.size()) {
 			addIngredient(mc);
 			return;
 		}
@@ -450,11 +530,11 @@ public class Brewer {
 	private static void load(Minecraft mc, int bottles) {
 		int adding = Math.min(3 - bottles, count(Brewer::isWater));
 		if (adding == 0 && bottles < 3) {
-			if (++emptyVisits >= 3) stop(mc, "The bottles won't fill. Is the water in a claim?");
+			if (++active.emptyVisits >= 3) end(mc, active, "The bottles won't fill. Is the water in a claim?");
 			else leave(mc);
 			return;
 		}
-		emptyVisits = 0;
+		active.emptyVisits = 0;
 		int placed = 0;
 		for (int slot = 0; slot < 3 && placed < adding; slot++) {
 			if (menu.getSlot(slot).hasItem()) continue;
@@ -475,29 +555,29 @@ public class Brewer {
 
 	/** This stand already has something in it. Leave it alone and try another one. */
 	private static void skip(Minecraft mc) {
-		stands.remove(current);
+		active.stands.remove(current);
 		leave(mc);
-		while (!spares.isEmpty()) {
-			BlockPos spare = spares.poll();
-			if (Reach.stand(mc, spare) == null) continue;
-			stands.add(new Stand(spare));
+		while (!active.spares.isEmpty()) {
+			BlockPos spare = active.spares.poll();
+			if (inUse(spare) || Reach.stand(mc, spare) == null) continue;
+			active.stands.add(new Stand(spare));
 			break;
 		}
-		if (stands.isEmpty()) stop(mc, "Every brewing stand in reach already has something in it. Empty one first.");
-		else endsAt = now + seconds(steps.size(), batches - finished, stands.size()) * 20;
+		if (active.stands.isEmpty()) end(mc, active, "Every brewing stand in reach already has something in it. Empty one first.");
+		else active.endsAt = now + seconds(active.steps.size(), active.batches - active.finished, active.stands.size()) * 20;
 	}
 
 	private static void addIngredient(Minecraft mc) {
-		Item ingredient = steps.get(current.step);
+		Item ingredient = active.steps.get(current.step);
 		if (count(stack -> stack.is(ingredient)) == 0) {
 			clicks.clear();
-			stop(mc, "Ran out of " + new ItemStack(ingredient).getHoverName().getString() + ".");
+			end(mc, active, "Ran out of " + new ItemStack(ingredient).getHoverName().getString() + ".");
 			return;
 		}
 		if (menu.getFuel() == 0 && !menu.getSlot(FUEL_SLOT).hasItem()) {
 			if (count(stack -> stack.is(Items.BLAZE_POWDER)) == 0) {
 				clicks.clear();
-				stop(mc, "A stand is out of fuel. Bring some blaze powder.");
+				end(mc, active, "A stand is out of fuel. Bring some blaze powder.");
 				return;
 			}
 			placeOne(mc, Items.BLAZE_POWDER, FUEL_SLOT);
@@ -531,21 +611,21 @@ public class Brewer {
 		current.busy = false;
 		current.loaded = 0;
 		current.readyAt = now;
-		finished++;
+		active.finished++;
 		if (left > 0) {
 			// No room for these, so this stand is done. The others carry on.
-			leftBehind += left;
-			stands.remove(current);
+			active.leftBehind += left;
+			active.stands.remove(current);
 		}
 		leave(mc);
-		if (finished < batches) {
-			if (stands.isEmpty()) stop(mc, "Brewing stopped: your inventory is full. " + leftBehind + " potions are still in the stands.");
+		if (active.finished < active.batches) {
+			if (active.stands.isEmpty()) end(mc, active, "Brewing stopped: your inventory is full. " + active.leftBehind + " potions are still in the stands.");
 			return;
 		}
 		mc.player.playSound(SoundEvents.PLAYER_LEVELUP, 1.0F, 1.0F);
-		stop(mc, "Done! You made " + batches * 3 + " " + name + " potions."
-				+ (cutShort ? " There was no room for more." : "")
-				+ (leftBehind > 0 ? " Your inventory is full, so " + leftBehind + (leftBehind == 1 ? " is" : " are") + " still in the stands." : ""));
+		end(mc, active, "Done! You made " + active.batches * 3 + " " + active.name + " potions."
+				+ (active.cutShort ? " There was no room for more." : "")
+				+ (active.leftBehind > 0 ? " Your inventory is full, so " + active.leftBehind + (active.leftBehind == 1 ? " is" : " are") + " still in the stands." : ""));
 	}
 
 	private static void leave(Minecraft mc) {

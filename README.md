@@ -31,8 +31,10 @@ Points you to your next SMP goal. A client-side Fabric mod for Minecraft 1.21.11
 
 The auto villager reroller breaks and replaces a villager's job block until it has what you want.
 
-- Use a new villager nobody has traded with, and stand close to it and its job block.
-- Keep a spare job block in your offhand, and an axe and pickaxe in your hotbar.
+- Use a new villager nobody has traded with. Stand near both it and its workstation, with no blocks in between.
+- You need at least 2 of its workstation (lecterns for librarians): one placed, and a spare in your offhand. It gets
+  broken, then placed back in the same spot.
+- Keep an axe and pickaxe in your hotbar.
 - **Reroll for enchants** goes through your villager checklist, one librarian after another, for every new librarian
   in reach. It leaves villagers you already have alone.
 - Whatever it gets is checked off. Trade once with the villager to keep it.
@@ -62,6 +64,9 @@ Pick a potion and an amount (up to 30), and it shows what you need and how long 
 your brewing stands, with everything in your inventory, press Start, and don't move around. It uses up to 10 stands
 at once and skips stands that already have something in them. Stands behind walls don't count, and it stops if you
 can't reach the ones it's using.
+
+Up to 3 potions can brew at the same time, as long as there are free stands. Open the menu and start another one; the
+brewer waits while you have it open. If you're missing something, **Find** lights up nearby chests that have it.
 
 Bring water bottles, or empty bottles with a water source in reach. It fills only as many as you have room for, puts
 them in a stand, then fills more. Potions that don't fit in your inventory stay in the stands.

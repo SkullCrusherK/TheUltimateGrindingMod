@@ -163,11 +163,11 @@ public class ChestMemory {
 		return worlds.get(world).getOrDefault(ENDER, Map.of()).get(0L);
 	}
 
-	/** Whether an item, or something inside it, matches a search. */
-	public static boolean matches(ItemStack stack, String wanted) {
+	/** Whether an item, or something inside it, matches the search. */
+	public static boolean matches(ItemStack stack) {
 		List<Stored> found = new ArrayList<>();
 		add(found, stack, false);
-		return found.stream().anyMatch(stored -> stored.text.contains(wanted));
+		return found.stream().anyMatch(stored -> ChestSearch.matches(stored.text));
 	}
 
 	public static int count(Minecraft mc) {

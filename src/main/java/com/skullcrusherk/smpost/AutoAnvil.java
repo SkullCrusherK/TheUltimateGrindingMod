@@ -129,9 +129,21 @@ public class AutoAnvil {
 
 	/** How many more times the open anvil can get damaged, counting the one that breaks it. 0 if we can't tell. */
 	private static int readDamage(Minecraft mc) {
+		if (anvilPos == null || !mc.level.getBlockState(anvilPos).is(BlockTags.ANVIL)) anvilPos = nearestAnvil(mc);
 		if (anvilPos == null) return 0;
 		BlockState state = mc.level.getBlockState(anvilPos);
 		return state.is(Blocks.ANVIL) ? 3 : state.is(Blocks.CHIPPED_ANVIL) ? 2 : state.is(Blocks.DAMAGED_ANVIL) ? 1 : 0;
+	}
+
+	/** In case we didn't see which anvil was clicked. */
+	private static BlockPos nearestAnvil(Minecraft mc) {
+		BlockPos center = mc.player.blockPosition();
+		BlockPos best = null;
+		for (BlockPos pos : BlockPos.betweenClosed(center.offset(-5, -4, -5), center.offset(5, 6, 5))) {
+			if (!mc.level.getBlockState(pos).is(BlockTags.ANVIL)) continue;
+			if (best == null || pos.distToCenterSqr(mc.player.getEyePosition()) < best.distToCenterSqr(mc.player.getEyePosition())) best = pos.immutable();
+		}
+		return best;
 	}
 
 	/** Called whenever a screen opens or changes size. */
@@ -544,6 +556,14 @@ public class AutoAnvil {
 		int lowTotal = lower == null || lower.plan == null ? Integer.MAX_VALUE : lower.plan.total();
 		boolean enough = free || mc.player.experienceLevel >= total;
 		boolean enoughLow = lowTotal < Integer.MAX_VALUE && (free || mc.player.experienceLevel >= lowTotal);
+		if (!running && !asking && damageLeft > 0) {
+			// First, so it's easy to see.
+			if (Config.get().anvilUses) line(mc, text, colors, inside, "Anvil: about " + Math.round(damageLeft / 0.12) + " uses left", 0xFFECECF1);
+			// Breaking on the very last use doesn't matter.
+			double risk = plan == null ? 0 : AnvilPlan.breakChance(damageLeft, plan.steps().size() - 1);
+			if (risk >= 0.05) line(mc, text, colors, inside, "Warning: " + Math.round(risk * 100) + "% chance it breaks before this is done", risk >= 0.3 ? 0xFFFF7B72 : 0xFFFFD24A);
+			if (free) line(mc, text, colors, inside, "Creative mode doesn't wear it out", 0xFFA9ABB7);
+		}
 		if (running) {
 			line(mc, text, colors, inside, "Combining " + Math.min(step + 1, Math.max(1, steps.size())) + " of " + Math.max(1, steps.size()), COLOR);
 		} else if (asking) {
@@ -561,13 +581,6 @@ public class AutoAnvil {
 			line(mc, text, colors, inside, "Adds " + names(offers.stream().filter(offer -> chosen.contains(offer.index)).toList()), 0xFFA9ABB7);
 			if (!leftOut.isEmpty()) line(mc, text, colors, inside, "Over the anvil's limit, so leaving out " + names(leftOut), 0xFFFFD24A);
 		}
-		if (!running && !free && damageLeft > 0) {
-			if (Config.get().anvilUses) line(mc, text, colors, inside, "Anvil: about " + Math.round(damageLeft / 0.12) + " uses left", 0xFFA9ABB7);
-			// Breaking on the very last use doesn't matter.
-			double risk = plan == null ? 0 : AnvilPlan.breakChance(damageLeft, plan.steps().size() - 1);
-			if (risk >= 0.1) line(mc, text, colors, inside, "Warning: " + Math.round(risk * 100) + "% chance the anvil breaks before this is done", risk >= 0.5 ? 0xFFFF7B72 : 0xFFFFD24A);
-		}
-
 		// One button for each kind of gear, plus one for anything else here that has books, like a bow.
 		int perRow = Math.max(1, (inside + 2) / 22);
 		List<Integer> others = gear.stream().filter(slot -> GearType.of(at(slot)) == null).toList();

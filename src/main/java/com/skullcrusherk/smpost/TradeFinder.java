@@ -5,7 +5,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.protocol.game.ClientboundMerchantOffersPacket;
@@ -86,7 +85,7 @@ public class TradeFinder {
 		for (Entity entity : mc.level.entitiesForRendering()) {
 			if (!(entity instanceof Villager candidate) || !fits(candidate, wantedJob)) continue;
 			double d = distance(mc.player, candidate.getEyePosition());
-			if (d < bestDistance) {
+			if (d < bestDistance && Reach.canSee(mc, candidate)) {
 				bestDistance = d;
 				best = candidate;
 			}
@@ -107,7 +106,7 @@ public class TradeFinder {
 			if (!(entity instanceof Villager candidate) || !fits(candidate, Job.LIBRARIAN)) continue;
 			if (FINISHED.contains(candidate.getUUID()) || Checklists.isKeeper(mc, candidate)) continue;
 			double d = distance(mc.player, candidate.getEyePosition());
-			if (d < bestDistance) {
+			if (d < bestDistance && Reach.canSee(mc, candidate)) {
 				bestDistance = d;
 				best = candidate;
 			}
@@ -121,10 +120,11 @@ public class TradeFinder {
 			SMPost.say(mc, "Stop the brewer first.");
 			return;
 		}
+		job = Job.LIBRARIAN;
+		if (!hasSpare(mc)) return;
 		everything = true;
 		got = 0;
 		rolls = 0;
-		job = Job.LIBRARIAN;
 		startHealth = mc.player.getHealth();
 		SMPost.say(mc, "Rerolling! Press " + SMPost.pickKeyName() + " to stop.");
 		nextVillager(mc);
@@ -201,7 +201,11 @@ public class TradeFinder {
 		wantedName = name;
 		station = findStation(mc);
 		if (station == null) {
-			SMPost.say(mc, "No " + job.blockName() + " in reach. Stand where you can reach both it and the villager.");
+			SMPost.say(mc, "No " + job.blockName() + " in reach. Stand close to both it and the villager, with no blocks in between.");
+			reset();
+			return;
+		}
+		if (!hasSpare(mc)) {
 			reset();
 			return;
 		}
@@ -265,6 +269,11 @@ public class TradeFinder {
 			case CHECK -> {
 				look(player, villager.getEyePosition());
 				if (ticks < 4) return;
+				if (!Reach.canSee(mc, villager)) {
+					// It may just have walked behind something.
+					if (ticks > 100) stop(mc, "Rerolling stopped: a block is between you and the villager.");
+					return;
+				}
 				go(Step.WAIT_OFFERS);
 				mc.gameMode.interact(player, villager, InteractionHand.MAIN_HAND);
 			}
@@ -301,7 +310,13 @@ public class TradeFinder {
 			go(Step.WAIT_JOBLESS);
 			return;
 		}
-		look(player, Vec3.atCenterOf(station));
+		BlockHitResult hit = Reach.block(mc, station);
+		if (hit == null) {
+			mc.gameMode.stopDestroyBlock();
+			if (ticks > 20) stop(mc, "Rerolling stopped: a block is in front of the " + job.blockName() + ".");
+			return;
+		}
+		look(player, hit.getLocation());
 		if (ticks == 1 && !selectTool(player, mc.level.getBlockState(station))) {
 			stop(mc, "Put a pickaxe in your hotbar so the " + job.blockName() + " drops when it breaks.");
 			return;
@@ -316,7 +331,7 @@ public class TradeFinder {
 			stop(mc, "Rerolling stopped: your tool is about to break.");
 			return;
 		}
-		if (mc.gameMode.continueDestroyBlock(station, Direction.UP)) player.swing(InteractionHand.MAIN_HAND);
+		if (mc.gameMode.continueDestroyBlock(station, hit.getDirection())) player.swing(InteractionHand.MAIN_HAND);
 	}
 
 	private static void placeStation(Minecraft mc, LocalPlayer player) {
@@ -325,13 +340,15 @@ public class TradeFinder {
 			if (ticks % 20 >= 10) go(Step.WAIT_JOB);
 			return;
 		}
-		Vec3 spot = Vec3.atBottomCenterOf(station);
-		look(player, spot);
+		BlockHitResult spot = Reach.toPlace(mc, station);
+		if (spot != null) look(player, spot.getLocation());
 		if (ticks % 20 != 3) return;
 		if (++tries > 10) {
 			stop(mc, "Couldn't place the " + job.blockName() + ". Keep one in your offhand or hotbar and the spot clear.");
 			return;
 		}
+
+		if (spot == null) return;
 
 		InteractionHand hand;
 		if (player.getOffhandItem().is(job.block.asItem())) {
@@ -342,7 +359,7 @@ public class TradeFinder {
 			player.getInventory().setSelectedSlot(slot);
 			hand = InteractionHand.MAIN_HAND;
 		}
-		mc.gameMode.useItemOn(player, hand, new BlockHitResult(spot, Direction.UP, station.below(), false));
+		mc.gameMode.useItemOn(player, hand, spot);
 		player.swing(hand);
 	}
 
@@ -398,7 +415,7 @@ public class TradeFinder {
 		for (BlockPos pos : BlockPos.betweenClosed(center.offset(-4, -3, -4), center.offset(4, 3, 4))) {
 			if (!mc.level.getBlockState(pos).is(job.block)) continue;
 			if (distance(mc.player, Vec3.atCenterOf(pos)) > REACH) continue;
-			if (KEPT_STATIONS.contains(pos) || belongsToKeeper(mc, pos)) continue;
+			if (KEPT_STATIONS.contains(pos) || belongsToKeeper(mc, pos) || Reach.block(mc, pos) == null) continue;
 			double d = pos.distSqr(center);
 			if (d < bestDistance) {
 				bestDistance = d;
@@ -434,6 +451,13 @@ public class TradeFinder {
 		}
 		if (best >= 0) inventory.setSelectedSlot(best);
 		return best >= 0 || !state.requiresCorrectToolForDrops();
+	}
+
+	/** Rerolling needs one block placed and another in hand. Says so if there isn't one. */
+	private static boolean hasSpare(Minecraft mc) {
+		if (mc.player.getOffhandItem().is(job.block.asItem()) || stationSlot(mc.player) >= 0) return true;
+		SMPost.say(mc, "You need at least 2 " + job.blockName() + "s: one placed, and a spare in your offhand or hotbar.");
+		return false;
 	}
 
 	private static int stationSlot(LocalPlayer player) {

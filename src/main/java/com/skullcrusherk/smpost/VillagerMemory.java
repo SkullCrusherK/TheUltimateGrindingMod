@@ -89,7 +89,7 @@ public class VillagerMemory {
 	}
 
 	/** Look for who buys or sells something. */
-	static void search(Minecraft mc, String wanted) {
+	static void search(Minecraft mc) {
 		Set<UUID> matches = new HashSet<>();
 		List<AABB> boxes = new ArrayList<>();
 		int best = 0;
@@ -100,10 +100,10 @@ public class VillagerMemory {
 		for (Map.Entry<String, Known> entry : here(mc).entrySet()) {
 			Known known = entry.getValue();
 			if (!known.dimension.equals(dimension(mc))) continue;
-			boolean match = known.job.toLowerCase(Locale.ROOT).contains(wanted);
+			boolean match = ChestSearch.matches(known.job.toLowerCase(Locale.ROOT));
 			int price = 0;
 			for (Trade trade : known.trades) {
-				if (!trade.text.contains(wanted)) continue;
+				if (trade.text.lines().noneMatch(ChestSearch::matches)) continue;
 				match = true;
 				if (trade.price > 0 && (price == 0 || trade.price < price)) price = trade.price;
 			}

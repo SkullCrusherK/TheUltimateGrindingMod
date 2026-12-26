@@ -19,6 +19,7 @@ import net.minecraft.gizmos.GizmoStyle;
 import net.minecraft.gizmos.Gizmos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.AABB;
 import org.lwjgl.glfw.GLFW;
@@ -27,6 +28,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /** Finds an item in the chests and villagers we remember, and lights them up through walls. */
 public class ChestSearch {
@@ -34,6 +37,8 @@ public class ChestSearch {
 	private static final int COLOR = 0xFFC73A;
 
 	private static String query = "";
+	/** When looking for certain items, what they can be found by. Then "Sugar" doesn't also find sugar cane. */
+	private static Set<String> exact = Set.of();
 	private static List<AABB> found = new ArrayList<>();
 	private static int items;
 	private static boolean dirty;
@@ -52,7 +57,28 @@ public class ChestSearch {
 
 	public static void setQuery(String text) {
 		query = text;
+		exact = Set.of();
 		dirty = true;
+	}
+
+	/** Look for exactly these items. Returns false, and changes nothing, if there aren't any nearby. */
+	public static boolean find(Minecraft mc, String label, List<ItemStack> wanted) {
+		String before = query;
+		Set<String> beforeExact = exact;
+		query = label;
+		exact = wanted.stream().map(ChestMemory::searchText).collect(Collectors.toSet());
+		dirty = true;
+		tick(mc);
+		if (!found.isEmpty() || ender != Ender.NO || !VillagerMemory.result().isEmpty()) return true;
+		query = before;
+		exact = beforeExact;
+		dirty = true;
+		return false;
+	}
+
+	/** Whether something with this text is what we're looking for. */
+	static boolean matches(String text) {
+		return exact.isEmpty() ? text.contains(query.toLowerCase(Locale.ROOT).trim()) : exact.contains(text);
 	}
 
 	public static void changed() {
@@ -89,7 +115,6 @@ public class ChestSearch {
 		if (!dirty && mc.level.getGameTime() % 10 != 0) return;
 		dirty = false;
 
-		String wanted = query.toLowerCase(Locale.ROOT).trim();
 		List<AABB> boxes = new ArrayList<>();
 		List<Long> gone = new ArrayList<>();
 		int total = 0;
@@ -103,7 +128,7 @@ public class ChestSearch {
 			}
 			int count = 0;
 			for (ChestMemory.Stored stored : entry.getValue().items) {
-				if (stored.text.contains(wanted)) count += stored.count;
+				if (matches(stored.text)) count += stored.count;
 			}
 			if (count == 0) continue;
 			total += count;
@@ -112,8 +137,8 @@ public class ChestSearch {
 			boxes.add(box);
 		}
 		found = boxes;
-		ender = findEnder(mc, wanted);
-		VillagerMemory.search(mc, wanted);
+		ender = findEnder(mc);
+		VillagerMemory.search(mc);
 		items = total;
 		if (!gone.isEmpty()) {
 			gone.forEach(chests::remove);
@@ -121,12 +146,12 @@ public class ChestSearch {
 		}
 	}
 
-	private static Ender findEnder(Minecraft mc, String wanted) {
+	private static Ender findEnder(Minecraft mc) {
 		ChestMemory.Chest chest = ChestMemory.enderChest(mc);
 		Ender result = Ender.NO;
 		if (chest == null) return result;
 		for (ChestMemory.Stored stored : chest.items) {
-			if (!stored.text.contains(wanted)) continue;
+			if (!matches(stored.text)) continue;
 			if (!stored.nested) return Ender.LOOSE;
 			result = Ender.IN_SHULKER;
 		}
@@ -135,13 +160,12 @@ public class ChestSearch {
 
 	/** Outline matching slots, shulker boxes with a match inside, and ender chests when the item is in yours. */
 	private static void outlineSlots(GuiGraphics graphics, AbstractContainerScreen<?> screen) {
-		String wanted = query.toLowerCase(Locale.ROOT).trim();
 		int left = ((AbstractContainerScreenAccessor) screen).smpost$left();
 		int top = ((AbstractContainerScreenAccessor) screen).smpost$top();
 		for (Slot slot : screen.getMenu().slots) {
 			if (!slot.hasItem() || !slot.isActive()) continue;
 			boolean enderChest = ender != Ender.NO && slot.getItem().is(Items.ENDER_CHEST);
-			if (!enderChest && !ChestMemory.matches(slot.getItem(), wanted)) continue;
+			if (!enderChest && !ChestMemory.matches(slot.getItem())) continue;
 			int color = enderChest ? 0xFFC86BFF : 0xFF000000 | COLOR;
 			int x = left + slot.x - 1;
 			int y = top + slot.y - 1;

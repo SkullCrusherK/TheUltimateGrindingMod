@@ -155,7 +155,7 @@ public class Hud {
 		if (TradeFinder.isRunning()) add(all, "finder", "Rerolling", TradeFinder.status(), 0xFF5CC8FF);
 		else if (examples) add(all, "finder", "Rerolling", "Rerolling for Mending: 12 tries", 0xFF5CC8FF);
 
-		if (Brewer.isRunning()) add(all, "brewer", "Auto brewer", Brewer.status(), 0xFFC79BFF);
+		if (Brewer.isRunning()) all.add(new Element("brewer", "Auto brewer", Brewer.runs().stream().map(run -> Line.of(run.status(), 0xFFC79BFF)).toList()));
 		else if (examples) add(all, "brewer", "Auto brewer", "Brewing Swiftness: 3/9, about 0:42 left", 0xFFC79BFF);
 
 		if (ChestSearch.isActive()) add(all, "chests", "Search", ChestSearch.status(), 0xFFFFC73A);
