@@ -40,7 +40,8 @@ The auto villager reroller breaks and replaces a villager's job block until it h
 - Whatever it gets is checked off. Trade once with the villager to keep it.
 - Fishermen and leatherworkers can't be rerolled.
 - **Manual mode** is for servers that don't allow automatic rerolling. You break and place the workstation and open the
-  villager yourself, and it only tells you whether the trades are what you want.
+  villager yourself, and it only tells you whether the trades are what you want. After a match, it plays a sound and guards the workstation
+  for a second so you don't break it by accident.
 - Turn off **Work while tabbed out** to make rerolling and brewing wait until you're back in the game.
 
 ## Checklists
@@ -59,6 +60,10 @@ It also says when the item is in your ender chest, and outlines ender chests and
 
 It finds villagers too. Open one once and SMPost remembers its trades, so searching "mending" or "stick" outlines
 everyone who sells or buys it in blue, and shows the lowest price. You can also search for a job, like "fletcher".
+
+**End city arrow:** in the End, an arrow points to the nearest place a city could be. Cities can only start in certain
+spots, the same ones in every world, so it doesn't use the seed. Many spots are empty. It moves on once you've been
+close enough to see one, and remembers the ones you've checked. This won't be right on servers with a changed End.
 
 ## Auto brewer
 

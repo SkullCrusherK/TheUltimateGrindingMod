@@ -3,6 +3,7 @@ package com.skullcrusherk.smpost;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.network.protocol.game.ClientboundMerchantOffersPacket;
 import net.minecraft.sounds.SoundEvents;
@@ -39,6 +40,19 @@ public class ManualReroll {
 	private static String result = "";
 	private static int resultColor;
 	private static boolean rejected;
+
+	/** Keeps the player from breaking the workstation right after a good trade. Counts down once the trades are closed. */
+	private static final int PROTECT_TICKS = 20;
+	private static int protect;
+
+	public static void tick(Minecraft mc) {
+		if (protect > 0 && mc.screen == null) protect--;
+	}
+
+	public static boolean isProtected(BlockPos pos) {
+		Minecraft mc = Minecraft.getInstance();
+		return protect > 0 && mc.level != null && mc.level.getBlockState(pos).is(job.block);
+	}
 
 	public static boolean isActive() {
 		return active;
@@ -84,6 +98,7 @@ public class ManualReroll {
 		everything = false;
 		rejected = false;
 		containerId = -1;
+		protect = 0;
 		result = "";
 		FINISHED.clear();
 	}
@@ -135,6 +150,7 @@ public class ManualReroll {
 		Checklists.record(mc, villager, packet.getOffers());
 		VillagerMemory.record(mc, villager, packet.getOffers());
 		show("Got it: " + name + price + "! Trade once to keep it", GOOD);
+		protect = PROTECT_TICKS;
 		if (seen) return;
 
 		mc.player.playSound(SoundEvents.PLAYER_LEVELUP, 1.0F, 1.0F);

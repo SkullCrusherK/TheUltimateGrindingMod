@@ -119,6 +119,12 @@ public class SettingsScreen extends MenuScreen {
 					refresh();
 				})));
 
+		all.add(new Setting(Section.CHESTS, "End city arrow", "Points to the next possible spot, " + EndCities.count(minecraft) + " checked", config.endCities, on -> config.endCities = on, "Reset",
+				() -> confirm("Forget the spots you've checked?", "The arrow will point to them again.", () -> {
+					EndCities.forgetAll(minecraft);
+					refresh();
+				})).detail("End cities can only be in certain spots, the same ones in every world. This points to the closest one you haven't been to. Many of them are empty."));
+
 		all.add(new Setting(Section.BREWING, "Auto brewer", "Brews potions in up to 10 stands", null, null, "Open", () -> open(Section.BREWING)));
 
 		all.add(new Setting(Section.ANVIL, "Auto anvil", "Open an anvil to use it", config.autoAnvil, on -> config.autoAnvil = on, "Options", () -> minecraft.setScreen(new AnvilOptionsScreen(this)))

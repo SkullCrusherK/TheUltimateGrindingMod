@@ -105,6 +105,7 @@ public class SMPost implements ClientModInitializer {
 				Checklists.onDisconnect();
 				ChestMemory.onDisconnect();
 				VillagerMemory.onDisconnect();
+				EndCities.onDisconnect();
 				ChestSearch.setQuery("");
 				Goals.clear();
 				TradeFinder.reset();
@@ -124,6 +125,8 @@ public class SMPost implements ClientModInitializer {
 			AutoAnvil.tick(mc);
 			ChestMemory.tick(mc);
 			ChestSearch.tick(mc);
+			EndCities.tick(mc);
+			ManualReroll.tick(mc);
 		});
 	}
 
