@@ -116,6 +116,10 @@ public class TradeFinder {
 
 	/** Reroll for every book the checklist still needs. */
 	public static void startChecklist(Minecraft mc) {
+		if (Config.get().manualReroll) {
+			ManualReroll.startChecklist(mc);
+			return;
+		}
 		if (Brewer.isRunning()) {
 			SMPost.say(mc, "Stop the brewer first.");
 			return;
@@ -190,6 +194,10 @@ public class TradeFinder {
 	}
 
 	private static void start(Minecraft mc, Villager target, Job targetJob, String name, Predicate<MerchantOffer> match) {
+		if (Config.get().manualReroll) {
+			ManualReroll.start(mc, targetJob, name, match);
+			return;
+		}
 		if (Brewer.isRunning()) {
 			SMPost.say(mc, "Stop the brewer first.");
 			return;
@@ -400,7 +408,7 @@ public class TradeFinder {
 		go(Step.BREAK);
 	}
 
-	private static boolean sellsBook(MerchantOffer offer, String id, int level) {
+	static boolean sellsBook(MerchantOffer offer, String id, int level) {
 		ItemEnchantments stored = offer.getResult().getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY);
 		for (Object2IntMap.Entry<Holder<Enchantment>> entry : stored.entrySet()) {
 			if (entry.getKey().getRegisteredName().equals(id) && entry.getIntValue() >= level) return true;

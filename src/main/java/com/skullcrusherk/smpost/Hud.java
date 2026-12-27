@@ -153,6 +153,7 @@ public class Hud {
 		Config config = Config.get();
 		List<Element> all = new ArrayList<>();
 		if (TradeFinder.isRunning()) add(all, "finder", "Rerolling", TradeFinder.status(), 0xFF5CC8FF);
+		else if (ManualReroll.isActive()) add(all, "finder", "Rerolling", ManualReroll.status(), 0xFF5CC8FF);
 		else if (examples) add(all, "finder", "Rerolling", "Rerolling for Mending: 12 tries", 0xFF5CC8FF);
 
 		if (Brewer.isRunning()) all.add(new Element("brewer", "Auto brewer", Brewer.runs().stream().map(run -> Line.of(run.status(), 0xFFC79BFF)).toList()));

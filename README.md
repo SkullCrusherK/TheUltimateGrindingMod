@@ -39,6 +39,8 @@ The auto villager reroller breaks and replaces a villager's job block until it h
   in reach. It leaves villagers you already have alone.
 - Whatever it gets is checked off. Trade once with the villager to keep it.
 - Fishermen and leatherworkers can't be rerolled.
+- **Manual mode** is for servers that don't allow automatic rerolling. You break and place the workstation and open the
+  villager yourself, and it only tells you whether the trades are what you want.
 - Turn off **Work while tabbed out** to make rerolling and brewing wait until you're back in the game.
 
 ## Checklists

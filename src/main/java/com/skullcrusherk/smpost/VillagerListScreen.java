@@ -80,7 +80,8 @@ public class VillagerListScreen extends MenuScreen {
 			return;
 		}
 		Villager villager = TradeFinder.target(minecraft, job);
-		if (villager == null) {
+		boolean anyone = Config.get().manualReroll && book != null;
+		if (villager == null && !anyone) {
 			notice("Stand next to a new " + job.label().toLowerCase() + " first");
 		} else if (book == null) {
 			minecraft.setScreen(new TradePickerScreen(this, villager));

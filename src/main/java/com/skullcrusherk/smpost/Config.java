@@ -45,6 +45,8 @@ public class Config {
 	public Checklists.View villagerView = Checklists.View.LEFT;
 	/** Remember what's in opened chests and show the search bar. */
 	public boolean chestSearch = true;
+	/** The player does the breaking and placing, and the mod only checks the trades. */
+	public boolean manualReroll;
 	/** Keep the reroller and brewer going while the game isn't the active window. Off, they wait until you're back. */
 	public boolean rerollTabbedOut = true;
 	/** Where on-screen pieces were moved to, by id. */

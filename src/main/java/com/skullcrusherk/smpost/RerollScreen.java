@@ -18,6 +18,13 @@ public class RerollScreen extends MenuScreen {
 			"Choose what you want. The workstation gets broken, then placed back in the same spot, until the villager has it.",
 			"Trade with the villager once to keep it for good.");
 
+	private static final List<String> MANUAL_STEPS = List.of(
+			"Choose what you want below. You only need to do this once.",
+			"Open a new villager that nobody has traded with. It tells you right away if it has what you want.",
+			"If it doesn't, break its workstation, wait for it to lose its job, and put it back.",
+			"Open the villager again to check the new trades.",
+			"Trade with the villager once to keep it for good.");
+
 	private final List<FormattedCharSequence> info = new ArrayList<>();
 	private final List<Boolean> bullets = new ArrayList<>();
 	private int actions;
@@ -26,11 +33,10 @@ public class RerollScreen extends MenuScreen {
 		super("Auto villager reroller", Section.REROLLING, null);
 	}
 
-	@Override
-	protected void build() {
+	private void readSteps() {
 		info.clear();
 		bullets.clear();
-		for (String step : STEPS) {
+		for (String step : Config.get().manualReroll ? MANUAL_STEPS : STEPS) {
 			boolean first = true;
 			for (FormattedCharSequence line : font.split(Component.literal(step), right - left - 22)) {
 				info.add(line);
@@ -43,10 +49,11 @@ public class RerollScreen extends MenuScreen {
 
 	@Override
 	protected void buildRows() {
+		readSteps();
 		int half = (right - left - GAP) / 2;
-		if (TradeFinder.isRunning()) {
+		if (TradeFinder.isRunning() || ManualReroll.isActive()) {
 			row(new FlatButton(left, actions, right - left, LINE, "Stop rerolling", () -> {
-				TradeFinder.stop(minecraft, "Rerolling stopped.");
+				stopAll();
 				refresh();
 			}).accent(section.color));
 		} else {
@@ -64,9 +71,18 @@ public class RerollScreen extends MenuScreen {
 		row(new FlatButton(left + half + GAP, y, half, 18, "Edit checklist", () -> minecraft.setScreen(new VillagerListScreen(this))));
 
 		List<Setting> settings = List.of(
+				new Setting(section, "Manual mode", "You break and place, it checks the trades", config.manualReroll, on -> {
+					stopAll();
+					config.manualReroll = on;
+				}).detail("For servers that don't allow automatic rerolling. It never breaks, places or opens anything for you. It only reads the trades when you open a villager."),
 				new Setting(section, "Duplicate warning", "Asks before getting a book twice", config.duplicateWarning, on -> config.duplicateWarning = on),
 				new Setting(section, "Work while tabbed out", "Off: rerolls and brewing wait for you", config.rerollTabbedOut, on -> config.rerollTabbedOut = on));
 		list(settings, 1, y + 24, bottom, SettingRow.HEIGHT, this::settingRow);
+	}
+
+	private void stopAll() {
+		if (TradeFinder.isRunning()) TradeFinder.stop(minecraft, "Rerolling stopped.");
+		if (ManualReroll.isActive()) ManualReroll.stop(minecraft, "Rerolling stopped.");
 	}
 
 	private void price(int by) {
@@ -83,11 +99,11 @@ public class RerollScreen extends MenuScreen {
 
 	/** Start on every book the checklist still needs. */
 	static void startAll(MenuScreen from) {
-		if (TradeFinder.isRunning()) {
+		if (TradeFinder.isRunning() || ManualReroll.isActive()) {
 			from.notice("Already rerolling");
 		} else if (Goals.neededBooks(from.game()).isEmpty()) {
 			from.notice("No enchants left to get");
-		} else if (TradeFinder.nextLibrarian(from.game()) == null) {
+		} else if (!Config.get().manualReroll && TradeFinder.nextLibrarian(from.game()) == null) {
 			from.notice("Stand next to a new librarian first");
 		} else {
 			from.game().setScreen(null);

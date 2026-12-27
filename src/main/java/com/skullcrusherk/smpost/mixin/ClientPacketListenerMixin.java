@@ -1,7 +1,9 @@
 package com.skullcrusherk.smpost.mixin;
 
+import com.skullcrusherk.smpost.ManualReroll;
 import com.skullcrusherk.smpost.Brewer;
 import com.skullcrusherk.smpost.RestockTracker;
+import com.skullcrusherk.smpost.SMPost;
 import com.skullcrusherk.smpost.TradeFinder;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
@@ -32,5 +34,6 @@ public class ClientPacketListenerMixin {
 	@Inject(method = "handleMerchantOffers", at = @At("TAIL"))
 	private void smpost$offers(ClientboundMerchantOffersPacket packet, CallbackInfo info) {
 		TradeFinder.onOffers(packet);
+		if (!TradeFinder.isRunning()) ManualReroll.onOffers(Minecraft.getInstance(), SMPost.lastVillager(), packet);
 	}
 }

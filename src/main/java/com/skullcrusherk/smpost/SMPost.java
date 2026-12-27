@@ -64,6 +64,9 @@ public class SMPost implements ClientModInitializer {
 		ScreenEvents.AFTER_INIT.register((mc, screen, width, height) -> {
 			ChestSearch.addBar(mc, screen, width, height);
 			AutoAnvil.attach(screen);
+			if (screen instanceof MerchantScreen) {
+				ScreenEvents.afterRender(screen).register((shown, graphics, mouseX, mouseY, delta) -> ManualReroll.render(graphics, shown.width, shown.height));
+			}
 			if (screen instanceof MerchantScreen && lastVillager != null && Job.ofFresh(lastVillager) != null) {
 				Villager villager = lastVillager;
 				Screens.getButtons(screen).add(Button.builder(Component.literal("Choose trade..."), b -> {
@@ -105,12 +108,13 @@ public class SMPost implements ClientModInitializer {
 				ChestSearch.setQuery("");
 				Goals.clear();
 				TradeFinder.reset();
+				ManualReroll.reset();
 				Brewer.reset();
 				AutoAnvil.reset();
 				return;
 			}
 			RestockTracker.tick(mc, lastVillager);
-			if (lastVillager != null && mc.player.containerMenu instanceof MerchantMenu menu) {
+			if (lastVillager != null && !ManualReroll.isRejected() && mc.player.containerMenu instanceof MerchantMenu menu) {
 				Checklists.onTrades(mc, lastVillager, menu.getOffers());
 				if (mc.level.getGameTime() % 10 == 0) VillagerMemory.record(mc, lastVillager, menu.getOffers());
 			}
@@ -134,12 +138,19 @@ public class SMPost implements ClientModInitializer {
 			Brewer.stop(mc, "Brewing stopped. Anything still brewing is in the stands.");
 		} else if (TradeFinder.isRunning()) {
 			TradeFinder.stop(mc, "Rerolling stopped.");
+		} else if (ManualReroll.isActive()) {
+			ManualReroll.stop(mc, "Rerolling stopped.");
 		} else if (mc.hitResult instanceof EntityHitResult hit && hit.getEntity() instanceof Villager villager
 				&& Job.ofFresh(villager) != null) {
 			mc.setScreen(new TradePickerScreen(null, villager));
 		} else {
 			say(mc, "Look at a new villager with a job first.");
 		}
+	}
+
+	/** The villager the player last right-clicked. Null if it was something else. */
+	public static Villager lastVillager() {
+		return lastVillager;
 	}
 
 	/** Whether the reroller and brewer should wait: the game is paused, or tabbed out with that setting off. */
