@@ -1,0 +1,1 @@
+{"schemaVersion":1,"id":"smpost-test","version":"1","name":"SMPost test","environment":"*","entrypoints":{"fabric-client-gametest":["com.skullcrusherk.smpost.PlayTest"]},"depends":{"smpost":"*"}}

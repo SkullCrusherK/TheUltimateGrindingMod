@@ -1,44 +1,29 @@
 name: lookup
 on: [push]
 jobs:
-  lookup:
+  play:
     runs-on: ubuntu-24.04
+    timeout-minutes: 40
     strategy:
       fail-fast: false
-      max-parallel: 1
       matrix:
-        v: ['26.1.2 0.155.5+26.1.2', '26.2 0.161.2+26.2']
+        b: ['1.21.11', '26.1', '26.2']
     steps:
       - uses: actions/checkout@v6
+        with: { path: t }
+      - uses: actions/checkout@v6
+        with: { path: m, ref: '${{ matrix.b }}' }
       - uses: actions/setup-java@v5
-        with:
-          java-version: '25'
-          distribution: 'microsoft'
-      - name: names
-        shell: bash
+        with: { java-version: '25', distribution: 'microsoft' }
+      - shell: bash
         run: |
-          set +e +o pipefail
-          set -- ${{ matrix.v }}
-          sed -i "s/^minecraft_version=.*/minecraft_version=$1/;s/^fabric_api_version=.*/fabric_api_version=$2/" gradle.properties
-          chmod +x ./gradlew; ./gradlew compileJava -q >/dev/null 2>&1
-          J=$(find ~/.gradle .gradle -name '*.jar' -size +15M | grep -i minecraft | grep -iE 'merged|client' | head -1)
-          echo "@@JAR $1 $J"; find ~/.gradle .gradle -name '*.jar' -size +15M | head
-          unzip -l $J | grep -E '\.class' | awk '{print $4}' > /tmp/c
-          echo "@@CLASSES"; grep -E '/(LevelRenderState|CameraRenderState|BlockStateModel|BlockStateModelSet|BlockModelShaper|BlockStateModelWrapper|ContainerInput|ClickType|GuiGraphicsExtractor|ItemEntityRenderer|ItemEntityRenderState|LevelRenderer|LevelExtractor|ScreenEffectRenderer|FogEnvironment|LavaFogEnvironment|WaterFogEnvironment|PowderedSnowFogEnvironment|AtmosphericFogEnvironment|BlockBreakingRenderState|ItemStackTemplate|SubmitNodeCollector|ModelManager|Gizmos|GameRenderer|Camera|BlockModelSet)\.class' /tmp/c
-          p(){ C=$(grep -E "/$1\.class" /tmp/c | head -1 | sed 's/\.class//;s#/#.#g'); [ -z "$C" ] && C=$1; echo "@@ $C"; javap -p -cp $J "$C" 2>&1 | grep -E "$2" | sed 's/net\.minecraft\.//g;s/com\.mojang\.blaze3d\.//g'; }
-          pc(){ C=$(grep -E "/$1\.class" /tmp/c | head -1 | sed 's/\.class//;s#/#.#g'); echo "@@CODE $C $2"; javap -p -c -cp $J "$C" | awk -v m="$2" '/^  [a-z].*\(/{p=($0 ~ m)} p' | grep -E '^  [a-z]|invoke|getfield|putfield' | cut -c1-260; }
-          p LevelExtractor '.'
-          p Gui 'public'
-          p Hud 'public'
-          p Gizmos 'public'
-          p ChatFormatting 'public'
-          pc LevelRenderer 'extractBlockDestroy|collectPerFrame|extractLevel|submitBlockDestroy'
-          pc LevelExtractor 'extractBlockDestroy|izmo|void extract\('
-          pc ItemEntityRenderer ' submit| extractRenderState'
-          pc ClientPacketListener 'handleOpenScreen|handleMerchantOffers|handleSoundEvent'
-          pc ScreenEffectRenderer 'renderScreenEffect|void submit\('
-          pc EntityRenderer 'extractRenderState'
-          pc Minecraft 'pauseGame|shouldEntityAppear|handleKeybinds|void tick\('
-          pc GameRenderer 'void extract\(|void render\('
-          pc SectionCompiler ' compile'
-          for a in $(find ~/.gradle -name 'fabric-client-gametest*.jar' | grep -v sources); do echo "@@API $a"; for c in $(unzip -l $a | awk '{print $4}' | grep -E 'api/client.*\.class'); do javap -cp $J:$a $(echo $c | sed 's/\.class//;s#/#.#g') | grep public; done; done
+          set +e
+          sudo apt-get update -qq; sudo apt-get install -y -qq xvfb mesa-vulkan-drivers libgl1-mesa-dri libglx-mesa0 libopenal1 >/dev/null
+          cd m; mkdir -p src/gametest; cp -r ../t/gt/* src/gametest/
+          printf '\nfabricApi {\n\tconfigureTests {\n\t\tcreateSourceSet = true\n\t\tmodId = "smpost-test"\n\t\tenableGameTests = false\n\t\tenableClientGameTests = true\n\t}\n}\n' >> build.gradle
+          chmod +x gradlew
+          timeout 1800 xvfb-run -a -s "-screen 0 1280x800x24" ./gradlew runClientGameTest 2>&1 | grep -vE 'Download|DataFixer'
+          mkdir -p ../shots; find . -path ./build/tmp -prune -o -name '*.png' -path '*screenshots*' -print -exec cp {} ../shots/ \;
+          ls ../shots
+      - uses: actions/upload-artifact@v7
+        with: { name: 'shots-${{ matrix.b }}', path: shots }
