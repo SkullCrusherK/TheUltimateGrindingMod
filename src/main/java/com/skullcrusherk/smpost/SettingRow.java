@@ -19,6 +19,7 @@ public class SettingRow extends AbstractButton {
 	/** Null for a row with no switch. */
 	private final Boolean on;
 	private final Runnable flip;
+	private boolean beta;
 
 	public SettingRow(int x, int y, int width, String name, String about, String detail, ItemStack icon, Boolean on, Runnable flip) {
 		super(x, y, width, HEIGHT, Component.literal(name));
@@ -28,6 +29,12 @@ public class SettingRow extends AbstractButton {
 		this.flip = flip;
 		if (detail != null) setTooltip(Tooltip.create(Component.literal(detail)));
 		else if (Minecraft.getInstance().font.width(about) > textSpace()) setTooltip(Tooltip.create(Component.literal(about)));
+	}
+
+	/** Put a small "Beta" box next to the name. */
+	SettingRow beta(boolean beta) {
+		this.beta = beta;
+		return this;
 	}
 
 	private int textSpace() {
@@ -46,8 +53,20 @@ public class SettingRow extends AbstractButton {
 		graphics.fill(x, y, x + width, y + height, on != null && isHoveredOrFocused() ? 0xFF31333C : 0xFF26272E);
 		if (!icon.isEmpty()) graphics.item(icon, x + 7, y + 7);
 		int textX = x + 8 + indent();
+<<<<<<< HEAD
 		graphics.text(font, FlatButton.fit(font, getMessage().getString(), textSpace()), textX, y + 5, 0xFFECECF1);
 		graphics.text(font, FlatButton.fit(font, about, textSpace()), textX, y + 17, 0xFFA9ABB7, false);
+=======
+		graphics.text(font, FlatButton.fit(font, getMessage().getString(), textSpace() - (beta ? 34 : 0)), textX, y + 5, 0xFFECECF1);
+		if (beta) {
+			int box = textX + font.width(FlatButton.fit(font, getMessage().getString(), textSpace() - 34)) + 5;
+			int end = box + font.width("Beta") + 5;
+			graphics.fill(box, y + 3, end, y + 14, 0xFFFFC73A);
+			graphics.fill(box + 1, y + 4, end - 1, y + 13, 0xFF3A3222);
+			graphics.text(font, "Beta", box + 3, y + 5, 0xFFFFC73A, false);
+		}
+		graphics.text(font, FlatButton.fit(font, about, textSpace()), textX, y + 17, 0xFFA9ABB7, false);
+>>>>>>> abccd43 (Search the player's inventory, remember opened ender chests, and mark restock highlights as beta)
 		if (on == null) return;
 
 		int track = x + width - 34;

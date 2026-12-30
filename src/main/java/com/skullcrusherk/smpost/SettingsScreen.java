@@ -80,9 +80,11 @@ public class SettingsScreen extends MenuScreen {
 		all.add(new Setting(Section.OVERLAYS, "Bigger dropped items", big == 0 ? "Pick items and how big they look" : big + (big == 1 ? " item" : " items") + " chosen",
 				config.bigItems, on -> config.bigItems = on, "Edit", () -> minecraft.gui.setScreen(new BigItemsScreen(this))));
 
-		add(all, Section.VILLAGERS, "Restock highlights", "Red is sold out, green is ready", config.highlight, on -> config.highlight = on);
+		all.add(new Setting(Section.VILLAGERS, "Restock highlights", "Red is sold out, green is ready", config.highlight, on -> config.highlight = on)
+				.detail("Beta: this is a best guess from the sounds villagers make, so it can be wrong. Opening a villager always corrects it.").markBeta());
 		add(all, Section.VILLAGERS, "Restock counts", "How many nearby are ready", config.restockCounts, on -> config.restockCounts = on);
-		add(all, Section.VILLAGERS, "Restock sound", "Plays when one restocks", config.restockSound, on -> config.restockSound = on);
+		all.add(new Setting(Section.VILLAGERS, "Restock sound", "Plays when one restocks", config.restockSound, on -> config.restockSound = on)
+				.detail("Beta: this is a best guess from the sounds villagers make, so it can be wrong.").markBeta());
 		add(all, Section.VILLAGERS, "Cure timer", "Counts down zombie villager cures", config.cureTimer, on -> config.cureTimer = on);
 
 		all.add(new Setting(Section.REROLLING, "Auto villager reroller", "Gets the books and trades you want", null, null, "Open", () -> open(Section.REROLLING)));
