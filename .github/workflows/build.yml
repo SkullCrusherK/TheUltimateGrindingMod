@@ -1,20 +1,59 @@
-# Builds the mod on every push.
-name: build
-on: [pull_request, push]
-
+name: lookup
+on: [push]
 jobs:
-  build:
+  lookup:
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        v: ['26.1.2 0.155.5+26.1.2', '26.2 0.161.2+26.2']
     steps:
       - uses: actions/checkout@v6
-      - uses: gradle/actions/wrapper-validation@v6
       - uses: actions/setup-java@v5
         with:
           java-version: '25'
           distribution: 'microsoft'
-      - run: chmod +x ./gradlew
-      - run: ./gradlew build
-      - uses: actions/upload-artifact@v7
-        with:
-          name: SMPost
-          path: build/libs/
+      - name: names
+        shell: bash
+        run: |
+          set +e +o pipefail
+          set -- ${{ matrix.v }}
+          sed -i "s/^minecraft_version=.*/minecraft_version=$1/;s/^fabric_api_version=.*/fabric_api_version=$2/" gradle.properties
+          chmod +x ./gradlew; ./gradlew compileJava -q >/dev/null 2>&1
+          J=$(find ~/.gradle .gradle -name '*.jar' -size +15M | grep -i minecraft | grep -iE 'merged|client' | head -1)
+          echo "@@JAR $1 $J"; find ~/.gradle .gradle -name '*.jar' -size +15M | head
+          unzip -l $J | grep -E '\.class' | awk '{print $4}' > /tmp/c
+          echo "@@CLASSES"; grep -E '/(LevelRenderState|CameraRenderState|BlockStateModel|BlockStateModelSet|BlockModelShaper|BlockStateModelWrapper|ContainerInput|ClickType|GuiGraphicsExtractor|ItemEntityRenderer|ItemEntityRenderState|LevelRenderer|LevelExtractor|ScreenEffectRenderer|FogEnvironment|LavaFogEnvironment|WaterFogEnvironment|PowderedSnowFogEnvironment|AtmosphericFogEnvironment|BlockBreakingRenderState|ItemStackTemplate|SubmitNodeCollector|ModelManager|Gizmos|GameRenderer|Camera|BlockModelSet)\.class' /tmp/c
+          p(){ C=$(grep -E "/$1\.class" /tmp/c | head -1 | sed 's/\.class//;s#/#.#g'); [ -z "$C" ] && C=$1; echo "@@ $C"; javap -p -cp $J "$C" 2>&1 | grep -E "$2" | sed 's/net\.minecraft\.//g;s/com\.mojang\.blaze3d\.//g'; }
+          p GuiGraphicsExtractor 'fill\(|drawString|drawCentered|text\(|centeredText|item\(|renderItem|pose|guiWidth|renderTooltip|ooltip|enableScissor'
+          p AbstractButton 'extract|onPress'
+          p AbstractWidget 'extract'
+          p AbstractSliderButton 'extract|value|onRelease'
+          p Screen 'extract|rebuildWidgets|removed|mouse|key'
+          p AbstractContainerScreen 'extract|imageWidth|leftPos|topPos|hoveredSlot'
+          p MultiPlayerGameMode 'interact|handle|useItem|DestroyBlock'
+          p LocalPlayer 'essage|sendSystem|sendOverlay'
+          p Player 'essage|getInventory'
+          p ClientLevel 'ime\('
+          p Level 'ime\('
+          p BundleContents 'item|Item'
+          p ItemContainerContents 'public'
+          p ItemStackTemplate 'public'
+          p LevelRenderer 'BlockDestroy|izmo|submitBlock|allChanged|renderLevel|extract'
+          p LevelRenderState '.'
+          p BlockBreakingRenderState '.'
+          p ItemEntityRenderer 'extract|submit'
+          p BlockStateModelSet '.'
+          p BlockModelShaper '.'
+          p ModelManager 'public'
+          p ScreenEffectRenderer '\('
+          p FogEnvironment '\('
+          p LavaFogEnvironment '\('
+          p Camera 'public'
+          p GameRenderer 'amera|renderLevel|extract'
+          p Minecraft 'pauseGame|shouldEntityAppear|isWindowActive|setScreen|public.*gui|levelRenderer|levelExtractor|LevelExtractor'
+          p ClientPacketListener 'handleOpenScreen|handleMerchantOffers|handleSoundEvent'
+          p Entity 'getTeamColor'
+          p GameType 'x'
+          for a in $(find ~/.gradle -name 'fabric-model-loading-api*.jar' -o -name 'fabric-screen-api*.jar' -o -name 'fabric-key*api*.jar' -o -name 'fabric-rendering-v1*.jar' | grep -v sources); do echo "@@API $a"; unzip -l $a | awk '{print $4}' | grep -E 'api/client.*\.class' | grep -vE '\$[0-9]' | sed 's/\.class//' | head -70; for c in $(unzip -l $a | awk '{print $4}' | grep -E '(ExtraModelKey|SimpleUnbakedExtraModel|FabricModelManager|/Screens|ScreenEvents|KeyMappingHelper|KeyBindingHelper|FabricRenderState|RenderStateDataKey|HudElementRegistry|HudElement)\.class'); do javap -cp $J:$a $(echo $c | sed 's/\.class//;s#/#.#g') | grep public; done; done
