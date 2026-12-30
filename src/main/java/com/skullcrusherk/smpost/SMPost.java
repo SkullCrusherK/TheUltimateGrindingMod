@@ -71,7 +71,7 @@ public class SMPost implements ClientModInitializer {
 				Villager villager = lastVillager;
 				Screens.getWidgets(screen).add(Button.builder(Component.literal("Choose trade..."), b -> {
 					mc.player.closeContainer();
-					mc.setScreen(new TradePickerScreen(null, villager));
+					mc.gui.setScreen(new TradePickerScreen(null, villager));
 				}).bounds(width / 2 - 50, Math.max(2, height / 2 - 108), 100, 20).build());
 			}
 		});
@@ -80,11 +80,11 @@ public class SMPost implements ClientModInitializer {
 
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
 			while (menuKey.consumeClick()) {
-				if (mc.player != null) mc.setScreen(new SettingsScreen());
+				if (mc.player != null) mc.gui.setScreen(new SettingsScreen());
 			}
 			while (searchKey.consumeClick()) {
 				if (mc.player == null) continue;
-				if (Config.get().chestSearch) mc.setScreen(new ChestSearchScreen());
+				if (Config.get().chestSearch) mc.gui.setScreen(new ChestSearchScreen());
 				else say(mc, "Search is off. Turn it on in the SMPost menu.");
 			}
 			while (pickKey.consumeClick()) onPickKey(mc);
@@ -145,7 +145,7 @@ public class SMPost implements ClientModInitializer {
 			ManualReroll.stop(mc, "Rerolling stopped.");
 		} else if (mc.hitResult instanceof EntityHitResult hit && hit.getEntity() instanceof Villager villager
 				&& Job.ofFresh(villager) != null) {
-			mc.setScreen(new TradePickerScreen(null, villager));
+			mc.gui.setScreen(new TradePickerScreen(null, villager));
 		} else {
 			say(mc, "Look at a new villager with a job first.");
 		}

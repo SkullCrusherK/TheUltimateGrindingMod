@@ -338,7 +338,7 @@ public class Brewer {
 
 	/** Wait while the player has a chest or an SMPost menu open, like when they're setting up another potion. */
 	private static boolean busyWithMenu(Minecraft mc, LocalPlayer player) {
-		return mc.screen instanceof AbstractContainerScreen<?> || mc.screen instanceof MenuScreen || player.containerMenu != player.inventoryMenu;
+		return mc.gui.screen() instanceof AbstractContainerScreen<?> || mc.gui.screen() instanceof MenuScreen || player.containerMenu != player.inventoryMenu;
 	}
 
 	/** Pick the stand that needs us next, and open it. */

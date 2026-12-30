@@ -45,7 +45,7 @@ public class TradePickerScreen extends MenuScreen {
 		if (job == null) return;
 		if (job != Job.LIBRARIAN) {
 			list(job.trades, 2, top, bottom, LINE, (trade, x, y, cell) -> row(new FlatButton(x, y, cell, LINE, trade.label(), () -> {
-				minecraft.setScreen(null);
+				minecraft.gui.setScreen(null);
 				TradeFinder.startTrade(minecraft, villager, job, trade);
 			})));
 			return;
@@ -91,7 +91,7 @@ public class TradePickerScreen extends MenuScreen {
 
 	private void choose(Holder<Enchantment> book, int level, String label) {
 		Runnable start = () -> {
-			minecraft.setScreen(null);
+			minecraft.gui.setScreen(null);
 			TradeFinder.startBook(minecraft, villager, book, level, Config.get().maxPrice, label);
 		};
 		if (Config.get().duplicateWarning && Checklists.has(minecraft, Goals.bookId(book))) {

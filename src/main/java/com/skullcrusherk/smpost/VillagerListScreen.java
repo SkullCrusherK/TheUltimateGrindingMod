@@ -39,7 +39,7 @@ public class VillagerListScreen extends MenuScreen {
 			row(isCurrent(preset) ? button.accent(section.color) : button);
 			x += width + GAP;
 		}
-		row(new FlatButton(x, top, width, LINE, "+ Add item", () -> minecraft.setScreen(new AddItemScreen(this))));
+		row(new FlatButton(x, top, width, LINE, "+ Add item", () -> minecraft.gui.setScreen(new AddItemScreen(this))));
 		Checklists.View view = Config.get().villagerView;
 		row(new FlatButton(x + width + GAP, top, width, LINE, view.label, () -> {
 			Config.get().villagerView = view.next();
@@ -53,7 +53,7 @@ public class VillagerListScreen extends MenuScreen {
 			int buttons = canReroll ? 24 + 52 : 24;
 			ItemStack icon = Icons.ofGoal(Checklists.get(minecraft), goal);
 			int iconWidth = IconButton.width(icon) + GAP;
-			row(IconButton.forEntry(cellX, y, LINE, icon, () -> minecraft.setScreen(new IconPickerScreen(this,
+			row(IconButton.forEntry(cellX, y, LINE, icon, () -> minecraft.gui.setScreen(new IconPickerScreen(this,
 					chosen -> Checklists.get(minecraft).icons.put(goal, chosen)))));
 			row(new FlatButton(cellX + iconWidth, y, cell - buttons - iconWidth, LINE, Goals.label(minecraft, goal), () -> {
 				Checklists.setHas(minecraft, goal, !has);
@@ -84,11 +84,11 @@ public class VillagerListScreen extends MenuScreen {
 		if (villager == null && !anyone) {
 			notice("Stand next to a new " + job.label().toLowerCase() + " first");
 		} else if (book == null) {
-			minecraft.setScreen(new TradePickerScreen(this, villager));
+			minecraft.gui.setScreen(new TradePickerScreen(this, villager));
 		} else {
 			String label = Goals.label(minecraft, goal);
 			Runnable start = () -> {
-				minecraft.setScreen(null);
+				minecraft.gui.setScreen(null);
 				TradeFinder.startBook(minecraft, villager, book, book.value().getMaxLevel(), Config.get().maxPrice, label);
 			};
 			if (Config.get().duplicateWarning && Checklists.has(minecraft, goal)) {

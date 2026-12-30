@@ -20,7 +20,7 @@ public class MiningColors {
 		AABB box = (shape.isEmpty() ? new AABB(0, 0, 0, 1, 1, 1) : shape.bounds()).move(pos).inflate(0.004);
 
 		int color = color(Math.clamp(stage, 0, LAST_STAGE) / (float) LAST_STAGE);
-		if (box.contains(mc.gameRenderer.getMainCamera().position())) {
+		if (box.contains(mc.gameRenderer.mainCamera().position())) {
 			drawInside(box.deflate(0.02), color);
 			return;
 		}

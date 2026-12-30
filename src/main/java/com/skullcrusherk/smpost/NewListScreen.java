@@ -33,6 +33,6 @@ public class NewListScreen extends MenuScreen {
 		list.name = text;
 		Checklists.get(minecraft).lists.add(list);
 		Checklists.save();
-		minecraft.setScreen(new CustomListScreen(back, list));
+		minecraft.gui.setScreen(new CustomListScreen(back, list));
 	}
 }

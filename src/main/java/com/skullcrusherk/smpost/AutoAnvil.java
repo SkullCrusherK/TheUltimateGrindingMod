@@ -538,7 +538,7 @@ public class AutoAnvil {
 	// The panel
 
 	private static void rebuild(Minecraft mc) {
-		if (screen == null || mc.screen != screen) return;
+		if (screen == null || mc.gui.screen() != screen) return;
 		List<AbstractWidget> buttons = Screens.getWidgets(screen);
 		buttons.removeAll(widgets);
 		widgets.clear();

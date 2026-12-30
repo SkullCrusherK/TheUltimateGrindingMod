@@ -78,7 +78,7 @@ public class SettingsScreen extends MenuScreen {
 		add(all, Section.OVERLAYS, "Clear powder snow", "No fog in powder snow", config.clearPowderSnow, on -> config.clearPowderSnow = on);
 		int big = config.itemSizes.size();
 		all.add(new Setting(Section.OVERLAYS, "Bigger dropped items", big == 0 ? "Pick items and how big they look" : big + (big == 1 ? " item" : " items") + " chosen",
-				config.bigItems, on -> config.bigItems = on, "Edit", () -> minecraft.setScreen(new BigItemsScreen(this))));
+				config.bigItems, on -> config.bigItems = on, "Edit", () -> minecraft.gui.setScreen(new BigItemsScreen(this))));
 
 		add(all, Section.VILLAGERS, "Restock highlights", "Red is sold out, green is ready", config.highlight, on -> config.highlight = on);
 		add(all, Section.VILLAGERS, "Restock counts", "How many nearby are ready", config.restockCounts, on -> config.restockCounts = on);
@@ -92,19 +92,19 @@ public class SettingsScreen extends MenuScreen {
 		Checklists.World world = Checklists.get(minecraft);
 		long done = world.goals.stream().filter(goal -> Checklists.has(minecraft, goal)).count();
 		all.add(new Setting(Section.CHECKLISTS, "Villager checklist", world.goals.isEmpty() ? "Not started yet" : done + " of " + world.goals.size() + " done",
-				config.villagerShown, on -> config.villagerShown = on, "Open", () -> minecraft.setScreen(new VillagerListScreen(this))));
+				config.villagerShown, on -> config.villagerShown = on, "Open", () -> minecraft.gui.setScreen(new VillagerListScreen(this))));
 		for (Checklists.CustomList list : world.lists) {
 			all.add(new Setting(Section.CHECKLISTS, list.name, list.doneCount() + " of " + list.items.size() + " done", list.shown, on -> {
 				list.shown = on;
 				Checklists.save();
-			}, "Open", () -> minecraft.setScreen(new CustomListScreen(this, list))).icon(Icons.of(list.icon, list.name)));
+			}, "Open", () -> minecraft.gui.setScreen(new CustomListScreen(this, list))).icon(Icons.of(list.icon, list.name)));
 		}
-		all.add(new Setting(Section.CHECKLISTS, "New checklist", "For farms, builds or anything else", null, null, "Create", () -> minecraft.setScreen(new NewListScreen(this))));
+		all.add(new Setting(Section.CHECKLISTS, "New checklist", "For farms, builds or anything else", null, null, "Create", () -> minecraft.gui.setScreen(new NewListScreen(this))));
 		add(all, Section.CHECKLISTS, "Check off by itself", "Marks a villager when you open it", config.autoCheck, on -> config.autoCheck = on);
 
 		all.add(new Setting(Section.CHESTS, "Chest and villager search", "Press " + SMPost.searchKeyName() + ", or use the bar in your inventory", config.chestSearch,
 				on -> config.chestSearch = on, "Search", () -> {
-					if (config.chestSearch) minecraft.setScreen(new ChestSearchScreen());
+					if (config.chestSearch) minecraft.gui.setScreen(new ChestSearchScreen());
 					else notice("Turn search on first");
 				}));
 		all.add(new Setting(Section.CHESTS, "Remembered chests", ChestMemory.count(minecraft) + " in this world", null, null, "Forget",
@@ -127,10 +127,10 @@ public class SettingsScreen extends MenuScreen {
 
 		all.add(new Setting(Section.BREWING, "Auto brewer", "Brews potions in up to 10 stands", null, null, "Open", () -> open(Section.BREWING)));
 
-		all.add(new Setting(Section.ANVIL, "Auto anvil", "Open an anvil to use it", config.autoAnvil, on -> config.autoAnvil = on, "Options", () -> minecraft.setScreen(new AnvilOptionsScreen(this)))
+		all.add(new Setting(Section.ANVIL, "Auto anvil", "Open an anvil to use it", config.autoAnvil, on -> config.autoAnvil = on, "Options", () -> minecraft.gui.setScreen(new AnvilOptionsScreen(this)))
 				.detail("Puts the enchanted books in your inventory on a tool or armor piece in the cheapest order, and shows the levels you need."));
 
-		all.add(new Setting(Section.GENERAL, "Move and resize", "Put what's on screen where you want it", null, null, "Edit", () -> minecraft.setScreen(new HudEditorScreen(this))));
+		all.add(new Setting(Section.GENERAL, "Move and resize", "Put what's on screen where you want it", null, null, "Edit", () -> minecraft.gui.setScreen(new HudEditorScreen(this))));
 		add(all, Section.GENERAL, "Show on screen", "Everything SMPost draws while you play. Key: " + SMPost.hudKeyName(), config.hud, on -> config.hud = on);
 		return all;
 	}

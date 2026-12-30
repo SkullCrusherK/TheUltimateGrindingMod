@@ -179,7 +179,7 @@ public class BrewScreen extends MenuScreen {
 
 		boolean full = runs.size() >= Brewer.MAX_RUNS;
 		row(new FlatButton(middle, bottom - 20, right - middle, 20, full ? "Wait for one to finish" : runs.isEmpty() ? "Start" : "Start this one too", () -> {
-			minecraft.setScreen(null);
+			minecraft.gui.setScreen(null);
 			Brewer.start(minecraft, potionName(), steps(), batches(), maxStands);
 		}).accent(section.color).enabled(ready() && !full));
 	}
@@ -190,7 +190,7 @@ public class BrewScreen extends MenuScreen {
 
 	private void find(Need need) {
 		if (!Config.get().chestSearch) notice("Turn on search in the Search section first");
-		else if (ChestSearch.find(minecraft, need.name, need.find)) minecraft.setScreen(null);
+		else if (ChestSearch.find(minecraft, need.name, need.find)) minecraft.gui.setScreen(null);
 		else notice("Not in any chest you've opened nearby");
 	}
 

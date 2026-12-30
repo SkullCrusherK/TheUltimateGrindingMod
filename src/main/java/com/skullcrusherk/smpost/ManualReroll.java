@@ -46,7 +46,7 @@ public class ManualReroll {
 	private static int protect;
 
 	public static void tick(Minecraft mc) {
-		if (protect > 0 && mc.screen == null) protect--;
+		if (protect > 0 && mc.gui.screen() == null) protect--;
 	}
 
 	public static boolean isProtected(BlockPos pos) {

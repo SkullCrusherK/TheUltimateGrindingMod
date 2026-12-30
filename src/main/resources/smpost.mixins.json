@@ -9,7 +9,7 @@
 		"EntityMixin",
 		"FogEnvironmentMixin",
 		"ItemEntityRendererMixin",
-		"LevelRendererMixin",
+		"LevelExtractorMixin",
 		"MinecraftMixin",
 		"MultiPlayerGameModeMixin",
 		"ScreenEffectRendererMixin"

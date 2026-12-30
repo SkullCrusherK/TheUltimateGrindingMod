@@ -48,7 +48,7 @@ public class CustomListScreen extends MenuScreen {
 	protected void buildRows() {
 		ItemStack listIcon = Icons.of(list.icon, list.name);
 		row(new IconButton(left, top, 52, 18, listIcon, listIcon.isEmpty() ? "Add an icon to this checklist" : "Change this checklist's icon",
-				() -> minecraft.setScreen(new IconPickerScreen(this, icon -> list.icon = icon))));
+				() -> minecraft.gui.setScreen(new IconPickerScreen(this, icon -> list.icon = icon))));
 		row(new FlatButton(right - 124, top - 26, 70, 18, list.view.label, () -> {
 			list.view = list.view.next();
 			changed();
@@ -56,7 +56,7 @@ public class CustomListScreen extends MenuScreen {
 		list(list.items, 1, top + 24, bottom, LINE, (item, x, y, cell) -> {
 			ItemStack icon = Icons.of(item.icon, item.text);
 			int iconWidth = IconButton.width(icon) + GAP;
-			row(IconButton.forEntry(x, y, LINE, icon, () -> minecraft.setScreen(new IconPickerScreen(this, chosen -> item.icon = chosen))));
+			row(IconButton.forEntry(x, y, LINE, icon, () -> minecraft.gui.setScreen(new IconPickerScreen(this, chosen -> item.icon = chosen))));
 			row(new FlatButton(x + iconWidth, y, cell - 24 - iconWidth, LINE, item.text, () -> {
 				item.done = !item.done;
 				changed();

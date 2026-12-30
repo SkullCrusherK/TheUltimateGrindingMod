@@ -68,7 +68,7 @@ public class RerollScreen extends MenuScreen {
 		row(new FlatButton(left, y, 18, 18, "-", () -> price(-1)));
 		row(new FlatButton(left + 20, y, half - 40, 18, "Pay up to " + config.maxPrice, () -> { }).enabled(false).hint("The most emeralds you'll pay for a book"));
 		row(new FlatButton(left + half - 18, y, 18, 18, "+", () -> price(1)));
-		row(new FlatButton(left + half + GAP, y, half, 18, "Edit checklist", () -> minecraft.setScreen(new VillagerListScreen(this))));
+		row(new FlatButton(left + half + GAP, y, half, 18, "Edit checklist", () -> minecraft.gui.setScreen(new VillagerListScreen(this))));
 
 		List<Setting> settings = List.of(
 				new Setting(section, "Manual mode", "You break and place, it checks the trades", config.manualReroll, on -> {
@@ -94,7 +94,7 @@ public class RerollScreen extends MenuScreen {
 	private void pickOne() {
 		Villager villager = TradeFinder.target(minecraft, null);
 		if (villager == null) notice("Stand next to a new villager first");
-		else minecraft.setScreen(new TradePickerScreen(this, villager));
+		else minecraft.gui.setScreen(new TradePickerScreen(this, villager));
 	}
 
 	/** Start on every book the checklist still needs. */

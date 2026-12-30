@@ -218,8 +218,8 @@ public abstract class MenuScreen extends Screen {
 
 	/** Ask first, then come back here either way. */
 	protected void confirm(String question, String detail, Runnable yes) {
-		minecraft.setScreen(new ConfirmScreen(answer -> {
-			minecraft.setScreen(this);
+		minecraft.gui.setScreen(new ConfirmScreen(answer -> {
+			minecraft.gui.setScreen(this);
 			if (answer) yes.run();
 		}, Component.literal(question), Component.literal(detail)));
 	}
@@ -231,7 +231,7 @@ public abstract class MenuScreen extends Screen {
 	}
 
 	protected void open(Section next) {
-		minecraft.setScreen(switch (next) {
+		minecraft.gui.setScreen(switch (next) {
 			case BREWING -> new BrewScreen();
 			case REROLLING -> new RerollScreen();
 			default -> new SettingsScreen(next);
@@ -272,7 +272,7 @@ public abstract class MenuScreen extends Screen {
 
 	@Override
 	public void onClose() {
-		minecraft.setScreen(parent);
+		minecraft.gui.setScreen(parent);
 	}
 
 	@Override
