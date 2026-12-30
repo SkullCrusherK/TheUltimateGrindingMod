@@ -42,7 +42,12 @@ public class EndCities {
 	private static final int RANGE = 1000;
 	private static final int FARTHEST = 60;
 
-	private static final int COLOR = 0xB45CFF;
+	/** Up to these distances, markers are green and then orange. Past that they're red. In blocks. */
+	private static final int CLOSE = 400;
+	private static final int MEDIUM = 700;
+	private static final int GREEN = 0x3DDC68;
+	private static final int ORANGE = 0xFF9A2E;
+	private static final int RED = 0xFF4040;
 	/** Roughly where the ground is on the big islands. */
 	private static final int HEIGHT = 75;
 	/** Markers past this are drawn this far away in the same direction, so they show at any render distance. */
@@ -182,16 +187,19 @@ public class EndCities {
 		double away = Math.min(DRAWN, offset.length());
 		Vec3 center = eye.add(offset.normalize().scale(away));
 
-		// Closer spots are bigger and more solid.
+		// Closer spots are bigger and more solid, and the size drops off quickly.
 		double flat = Math.hypot(offset.x, offset.z);
 		double near = 1 - Math.clamp(flat / RANGE, 0.0, 1.0);
-		double half = Math.max(away, 20) * (0.009 + 0.013 * near) * (aimed ? 1.25 : 1);
+		double size = 0.0035 + 0.0185 * Math.pow(near, 1.5);
+		// The one being looked at never gets too small to see.
+		double half = Math.max(away, 20) * (aimed ? Math.max(size * 1.25, 0.008) : size);
+		int color = flat <= CLOSE ? GREEN : flat <= MEDIUM ? ORANGE : RED;
 		int fill = aimed ? 0xB0 : (int) (0x30 + 0x60 * near);
 		Gizmos.cuboid(new AABB(center.x - half, center.y - half, center.z - half, center.x + half, center.y + half, center.z + half),
-				GizmoStyle.strokeAndFill(0xFF000000 | (aimed ? 0xFFFFFF : COLOR), aimed ? 3.0F : 2.0F, fill << 24 | COLOR)).setAlwaysOnTop();
+				GizmoStyle.strokeAndFill(0xFF000000 | (aimed ? 0xFFFFFF : color), aimed ? 3.0F : 2.0F, fill << 24 | color)).setAlwaysOnTop();
 		if (!aimed) return;
-		float size = (float) (Math.max(away, 20) * 0.045);
-		Gizmos.billboardText(Math.round(flat) + " blocks", center.add(0, half + size * 0.8, 0), TextGizmo.Style.whiteAndCentered().withScale(size)).setAlwaysOnTop();
+		float textSize = (float) (Math.max(away, 20) * 0.045);
+		Gizmos.billboardText(Math.round(flat) + " blocks", center.add(0, half + textSize * 0.8, 0), TextGizmo.Style.whiteAndCentered().withScale(textSize)).setAlwaysOnTop();
 	}
 
 	public static int count(Minecraft mc) {

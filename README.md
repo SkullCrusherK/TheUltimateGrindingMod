@@ -61,8 +61,9 @@ It also says when the item is in your ender chest, and outlines ender chests and
 It finds villagers too. Open one once and SMPost remembers its trades, so searching "mending" or "stick" outlines
 everyone who sells or buys it in blue, and shows the lowest price. You can also search for a job, like "fletcher".
 
-**End city finder:** in the End, purple boxes mark every spot within 1,000 blocks where a city could be, so you can pick
-a route that stays over islands. Closer ones are bigger. Look near one to see how far it is. Cities can only start in
+**End city finder:** in the End, boxes mark every spot within 1,000 blocks where a city could be, so you can pick
+a route that stays over islands. Green is within 400 blocks, orange within 700, and red is
+farther. Closer ones are bigger. Look near one to see how far it is. Cities can only start in
 certain spots, the same ones in every world, so it doesn't use the seed. A box goes away once you've seen the spot, or
 once your game loads it and there's no big island. Many spots are empty, and this won't be right on servers with a
 changed End.

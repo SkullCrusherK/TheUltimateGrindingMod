@@ -123,7 +123,7 @@ public class SettingsScreen extends MenuScreen {
 				() -> confirm("Forget the spots you've checked?", "They'll get markers again.", () -> {
 					EndCities.forgetAll(minecraft);
 					refresh();
-				})).detail("Purple boxes mark every spot within 1,000 blocks where an End city could be. Look near one to see how far it is. Many spots are empty."));
+				})).detail("Boxes mark every spot within 1,000 blocks where an End city could be: green is close, orange is farther, and red is farthest. Look near one to see how far it is. Many spots are empty."));
 
 		all.add(new Setting(Section.BREWING, "Auto brewer", "Brews potions in up to 10 stands", null, null, "Open", () -> open(Section.BREWING)));
 
