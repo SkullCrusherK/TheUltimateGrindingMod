@@ -7,6 +7,7 @@ import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.List;
+import java.util.Map;
 
 /** Drag the on-screen pieces around, and resize them by the corner or with the scroll wheel. */
 public class HudEditorScreen extends Screen {
@@ -33,7 +34,7 @@ public class HudEditorScreen extends Screen {
 	}
 
 	private List<Hud.Placed> layout() {
-		return Hud.layout(minecraft, width, height, true);
+		return Hud.layout(minecraft, width, height, true, held);
 	}
 
 	private Hud.Placed at(double x, double y) {
@@ -70,6 +71,7 @@ public class HudEditorScreen extends Screen {
 		if (held == null) return super.mouseDragged(event, dragX, dragY);
 		for (Hud.Placed placed : layout()) {
 			if (!placed.element().id().equals(held)) continue;
+			if (placed.element().isChecklist()) pinOtherLists(held);
 			if (resizing) {
 				float scale = (float) ((event.x() - placed.x()) / (placed.width() / placed.scale()));
 				put(placed, placed.x(), placed.y(), scale);
@@ -91,8 +93,20 @@ public class HudEditorScreen extends Screen {
 	public boolean mouseScrolled(double x, double y, double scrollX, double scrollY) {
 		Hud.Placed placed = at(x, y);
 		if (placed == null || scrollY == 0) return false;
+		if (placed.element().isChecklist()) pinOtherLists(placed.element().id());
 		put(placed, placed.x(), placed.y(), placed.scale() + (scrollY > 0 ? 0.1F : -0.1F));
 		return true;
+	}
+
+	/** Keep the other checklists where they are, so moving one doesn't make the rest slide around. */
+	private void pinOtherLists(String moving) {
+		Map<String, Hud.Place> places = Config.get().hudPlaces;
+		for (Hud.Placed placed : layout()) {
+			String id = placed.element().id();
+			if (!placed.element().isChecklist() || id.equals(moving) || places.containsKey(id)) continue;
+			put(placed, placed.x(), placed.y(), placed.scale());
+			if (placed.element().shortened()) places.get(id).lines = placed.element().lines().size();
+		}
 	}
 
 	/** Save a spot, measured from whichever edges are closer so it stays put when the window changes size. */

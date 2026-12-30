@@ -30,6 +30,7 @@ public class NewListScreen extends MenuScreen {
 		String text = name.getValue().trim();
 		if (text.isEmpty()) return;
 		Checklists.CustomList list = new Checklists.CustomList();
+		list.id = java.util.UUID.randomUUID().toString();
 		list.name = text;
 		Checklists.get(minecraft).lists.add(list);
 		Checklists.save();
