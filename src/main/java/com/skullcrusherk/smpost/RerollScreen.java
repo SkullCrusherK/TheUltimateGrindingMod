@@ -106,7 +106,7 @@ public class RerollScreen extends MenuScreen {
 		} else if (!Config.get().manualReroll && TradeFinder.nextLibrarian(from.game()) == null) {
 			from.notice("Stand next to a new librarian first");
 		} else {
-			from.game().setScreen(null);
+			from.game().gui.setScreen(null);
 			TradeFinder.startChecklist(from.game());
 		}
 	}

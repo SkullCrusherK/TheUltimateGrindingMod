@@ -36,8 +36,8 @@ public enum Job {
 	CARTOGRAPHER(VillagerProfession.CARTOGRAPHER, Blocks.CARTOGRAPHY_TABLE, List.of(buys("paper", Items.PAPER), sells("empty maps", Items.MAP))),
 	BUTCHER(VillagerProfession.BUTCHER, Blocks.SMOKER, List.of(buys("raw chicken", Items.CHICKEN), buys("raw porkchops", Items.PORKCHOP),
 			buys("raw rabbit", Items.RABBIT), sells("rabbit stew", Items.RABBIT_STEW))),
-	SHEPHERD(VillagerProfession.SHEPHERD, Blocks.LOOM, List.of(buys("white wool", Items.WHITE_WOOL), buys("brown wool", Items.BROWN_WOOL),
-			buys("black wool", Items.BLACK_WOOL), buys("gray wool", Items.GRAY_WOOL), sells("shears", Items.SHEARS)));
+	SHEPHERD(VillagerProfession.SHEPHERD, Blocks.LOOM, List.of(buys("white wool", Items.WOOL.white()), buys("brown wool", Items.WOOL.brown()),
+			buys("black wool", Items.WOOL.black()), buys("gray wool", Items.WOOL.gray()), sells("shears", Items.SHEARS)));
 
 	/** One first-level trade. */
 	public record Trade(String label, Item item) {

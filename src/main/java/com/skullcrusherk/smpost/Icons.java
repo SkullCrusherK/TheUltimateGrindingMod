@@ -42,7 +42,7 @@ public class Icons {
 		add(Items.EXPERIENCE_BOTTLE, "xp", "exp", "experience");
 		add(Items.ENDER_PEARL, "enderman", "endermen", "ender");
 		add(Items.BLAZE_ROD, "blaze", "blazes");
-		add(Items.WHITE_WOOL, "wool", "sheep");
+		add(Items.WOOL.white(), "wool", "sheep");
 		add(Items.PRISMARINE_SHARD, "guardian", "guardians");
 		add(Items.WITHER_SKELETON_SKULL, "wither skeleton", "wither skeletons");
 		add(Items.SHULKER_SHELL, "shulker", "shulkers");

@@ -82,7 +82,7 @@ public class Hud {
 
 	public static void render(GuiGraphicsExtractor graphics, DeltaTracker delta) {
 		Minecraft mc = Minecraft.getInstance();
-		if (!Config.get().hud || mc.options.hideGui || mc.level == null || mc.player == null || mc.gui.screen() instanceof HudEditorScreen) return;
+		if (!Config.get().hud || mc.gui.hud.isHidden() || mc.level == null || mc.player == null || mc.gui.screen() instanceof HudEditorScreen) return;
 		for (Placed placed : layout(mc, graphics.guiWidth(), graphics.guiHeight(), false)) draw(graphics, mc, placed);
 	}
 

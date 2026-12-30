@@ -24,6 +24,6 @@ public class BoxedCobwebs {
 	public static void set(boolean on) {
 		Config.get().boxedCobwebs = on;
 		// Webs that are already drawn need to be drawn again.
-		Minecraft.getInstance().levelRenderer.allChanged();
+		Minecraft.getInstance().levelExtractor.allChanged();
 	}
 }
