@@ -138,7 +138,7 @@ public class ChestMemory {
 		stored.count = stack.getCount();
 		items.add(stored);
 		// Look inside shulker boxes and other items that hold items.
-		for (ItemStack inside : stack.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY).nonEmptyItems()) {
+		for (ItemStack inside : stack.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY).nonEmptyItemCopyStream().toList()) {
 			add(items, inside, true);
 		}
 	}

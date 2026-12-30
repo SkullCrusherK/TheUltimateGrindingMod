@@ -283,7 +283,7 @@ public class TradeFinder {
 					return;
 				}
 				go(Step.WAIT_OFFERS);
-				mc.gameMode.interact(player, villager, InteractionHand.MAIN_HAND);
+				mc.gameMode.interact(player, villager, new EntityHitResult(villager, villager.getEyePosition()), InteractionHand.MAIN_HAND);
 			}
 			case WAIT_OFFERS -> {
 				if (ticks > 40) {

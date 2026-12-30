@@ -1,6 +1,6 @@
 package com.skullcrusherk.smpost;
 
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 
@@ -77,10 +77,10 @@ public class BigItemsScreen extends MenuScreen {
 	}
 
 	@Override
-	public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
-		super.render(graphics, mouseX, mouseY, delta);
+	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+		super.extractRenderState(graphics, mouseX, mouseY, delta);
 		if (query().isEmpty() && Config.get().itemSizes.isEmpty()) {
-			graphics.drawCenteredString(font, "Search for an item, then choose its size", (left + right) / 2, (top + bottom) / 2, 0xFFA9ABB7);
+			graphics.centeredText(font, "Search for an item, then choose its size", (left + right) / 2, (top + bottom) / 2, 0xFFA9ABB7);
 		}
 	}
 

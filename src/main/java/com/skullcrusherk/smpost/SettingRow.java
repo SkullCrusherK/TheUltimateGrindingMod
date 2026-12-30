@@ -2,7 +2,7 @@ package com.skullcrusherk.smpost;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
@@ -39,15 +39,15 @@ public class SettingRow extends AbstractButton {
 	}
 
 	@Override
-	protected void renderContents(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+	protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
 		Font font = Minecraft.getInstance().font;
 		int x = getX();
 		int y = getY();
 		graphics.fill(x, y, x + width, y + height, on != null && isHoveredOrFocused() ? 0xFF31333C : 0xFF26272E);
-		if (!icon.isEmpty()) graphics.renderItem(icon, x + 7, y + 7);
+		if (!icon.isEmpty()) graphics.item(icon, x + 7, y + 7);
 		int textX = x + 8 + indent();
-		graphics.drawString(font, FlatButton.fit(font, getMessage().getString(), textSpace()), textX, y + 5, 0xFFECECF1);
-		graphics.drawString(font, FlatButton.fit(font, about, textSpace()), textX, y + 17, 0xFFA9ABB7, false);
+		graphics.text(font, FlatButton.fit(font, getMessage().getString(), textSpace()), textX, y + 5, 0xFFECECF1);
+		graphics.text(font, FlatButton.fit(font, about, textSpace()), textX, y + 17, 0xFFA9ABB7, false);
 		if (on == null) return;
 
 		int track = x + width - 34;

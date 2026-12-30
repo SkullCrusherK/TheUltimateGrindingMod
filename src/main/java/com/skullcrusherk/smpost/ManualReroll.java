@@ -2,7 +2,7 @@ package com.skullcrusherk.smpost;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.network.protocol.game.ClientboundMerchantOffersPacket;
@@ -178,13 +178,13 @@ public class ManualReroll {
 	}
 
 	/** The answer, right under the trade window. */
-	public static void render(GuiGraphics graphics, int width, int height) {
+	public static void render(GuiGraphicsExtractor graphics, int width, int height) {
 		if (result.isEmpty() || Minecraft.getInstance().player == null || Minecraft.getInstance().player.containerMenu.containerId != containerId) return;
 		Font font = Minecraft.getInstance().font;
 		int half = font.width(result) / 2 + 8;
 		int y = Math.min(height - 20, height / 2 + 88);
 		graphics.fill(width / 2 - half, y, width / 2 + half, y + 18, 0xF81B1C21);
 		graphics.fill(width / 2 - half, y, width / 2 + half, y + 2, resultColor);
-		graphics.drawCenteredString(font, result, width / 2, y + 6, resultColor);
+		graphics.centeredText(font, result, width / 2, y + 6, resultColor);
 	}
 }

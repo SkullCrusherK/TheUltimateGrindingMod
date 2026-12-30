@@ -2,7 +2,7 @@ package com.skullcrusherk.smpost;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
@@ -40,15 +40,15 @@ public class IconButton extends AbstractButton {
 	}
 
 	@Override
-	protected void renderContents(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+	protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
 		int x = getX();
 		int y = getY();
 		graphics.fill(x, y, x + width, y + height, isHoveredOrFocused() ? 0xFF464956 : 0xFF33353F);
 		if (icon.isEmpty()) {
 			Font font = Minecraft.getInstance().font;
-			graphics.drawString(font, "Add icon", x + (width - font.width("Add icon")) / 2, y + (height - 8) / 2, 0xFFB9BBC6);
+			graphics.text(font, "Add icon", x + (width - font.width("Add icon")) / 2, y + (height - 8) / 2, 0xFFB9BBC6);
 		} else {
-			graphics.renderItem(icon, x + (width - 16) / 2, y + (height - 16) / 2);
+			graphics.item(icon, x + (width - 16) / 2, y + (height - 16) / 2);
 			if (dimmed) graphics.fill(x, y, x + width, y + height, 0xB81B1C21);
 		}
 	}

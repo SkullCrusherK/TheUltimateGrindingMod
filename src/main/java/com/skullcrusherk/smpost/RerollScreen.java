@@ -1,6 +1,6 @@
 package com.skullcrusherk.smpost;
 
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.npc.villager.Villager;
@@ -112,14 +112,14 @@ public class RerollScreen extends MenuScreen {
 	}
 
 	@Override
-	public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
-		super.render(graphics, mouseX, mouseY, delta);
+	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+		super.extractRenderState(graphics, mouseX, mouseY, delta);
 		graphics.fill(left, top, right, actions - 6, 0xFF26272E);
-		graphics.drawString(font, "How it works", left + 8, top + 5, section.color);
+		graphics.text(font, "How it works", left + 8, top + 5, section.color);
 		int y = top + 17;
 		for (int i = 0; i < info.size(); i++) {
 			if (bullets.get(i)) graphics.fill(left + 8, y + 2, left + 11, y + 5, section.color);
-			graphics.drawString(font, info.get(i), left + 16, y, 0xFFD7D9E2);
+			graphics.text(font, info.get(i), left + 16, y, 0xFFD7D9E2);
 			y += 10;
 		}
 	}

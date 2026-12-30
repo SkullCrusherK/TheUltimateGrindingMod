@@ -1,7 +1,7 @@
 package com.skullcrusherk.smpost;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
@@ -239,21 +239,21 @@ public abstract class MenuScreen extends Screen {
 	}
 
 	@Override
-	public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
 		int panelRight = right + 10;
 		int panelBottom = bottom + 10;
 		graphics.fill(panelX, panelY, panelRight, panelBottom, 0xF81B1C21);
 		graphics.fill(panelX, panelY, panelX + sideWidth, panelBottom, 0xFF141519);
 		graphics.blit(RenderPipelines.GUI_TEXTURED, LOGO, panelX + 6, panelY + 6, 0, 0, 24, 24, 24, 24);
-		graphics.drawString(font, "SMP", panelX + 35, panelY + 14, 0xFF5CC8FF);
-		graphics.drawString(font, "ost", panelX + 35 + font.width("SMP"), panelY + 14, 0xFFECECF1);
-		graphics.drawString(font, heading(), left + (parent == null ? 0 : 25), panelY + 13, 0xFFFFFFFF);
+		graphics.text(font, "SMP", panelX + 35, panelY + 14, 0xFF5CC8FF);
+		graphics.text(font, "ost", panelX + 35 + font.width("SMP"), panelY + 14, 0xFFECECF1);
+		graphics.text(font, heading(), left + (parent == null ? 0 : 25), panelY + 13, 0xFFFFFFFF);
 
-		super.render(graphics, mouseX, mouseY, delta);
+		super.extractRenderState(graphics, mouseX, mouseY, delta);
 
 		// Vanilla hides a box's hint while you're typing in it, which leaves an empty black box.
 		if (getFocused() instanceof EditBox box && box.getValue().isEmpty()) {
-			graphics.drawString(font, box.getMessage().getString(), box.getX() + 10, box.getY() + 5, 0xFF7E808C);
+			graphics.text(font, box.getMessage().getString(), box.getX() + 10, box.getY() + 5, 0xFF7E808C);
 		}
 		if (scrollMax > 0) {
 			int track = scrollTo - scrollFrom;
@@ -266,7 +266,7 @@ public abstract class MenuScreen extends Screen {
 			int middle = (left + right) / 2;
 			int half = font.width(notice) / 2 + 8;
 			graphics.fill(middle - half, bottom - 18, middle + half, bottom, 0xFF7A3B1E);
-			graphics.drawCenteredString(font, notice, middle, bottom - 13, 0xFFFFFFFF);
+			graphics.centeredText(font, notice, middle, bottom - 13, 0xFFFFFFFF);
 		}
 	}
 
@@ -290,13 +290,13 @@ public abstract class MenuScreen extends Screen {
 		}
 
 		@Override
-		protected void renderContents(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+		protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
 			boolean selected = target == section;
 			if (selected || isHoveredOrFocused()) {
 				graphics.fill(getX(), getY(), getX() + width, getY() + height, selected ? 0xFF2C2E37 : 0xFF202228);
 			}
 			graphics.fill(getX() + 7, getY() + 7, getX() + 13, getY() + 13, target.color);
-			graphics.drawString(font, target.label, getX() + 20, getY() + 6, selected ? 0xFFFFFFFF : 0xFFB9BBC6);
+			graphics.text(font, target.label, getX() + 20, getY() + 6, selected ? 0xFFFFFFFF : 0xFFB9BBC6);
 		}
 
 		@Override

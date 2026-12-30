@@ -1,6 +1,6 @@
 package com.skullcrusherk.smpost;
 
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.Holder;
 import net.minecraft.world.entity.npc.villager.Villager;
@@ -124,10 +124,10 @@ public class VillagerListScreen extends MenuScreen {
 	}
 
 	@Override
-	public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
-		super.render(graphics, mouseX, mouseY, delta);
+	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+		super.extractRenderState(graphics, mouseX, mouseY, delta);
 		if (goals().isEmpty()) {
-			graphics.drawCenteredString(font, "Pick a preset, or add your own items", (left + right) / 2, (top + bottom) / 2, 0xFFA9ABB7);
+			graphics.centeredText(font, "Pick a preset, or add your own items", (left + right) / 2, (top + bottom) / 2, 0xFFA9ABB7);
 		}
 	}
 }

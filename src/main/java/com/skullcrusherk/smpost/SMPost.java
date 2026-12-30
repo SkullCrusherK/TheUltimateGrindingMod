@@ -3,7 +3,7 @@ package com.skullcrusherk.smpost;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
@@ -65,11 +65,11 @@ public class SMPost implements ClientModInitializer {
 			ChestSearch.addBar(mc, screen, width, height);
 			AutoAnvil.attach(screen);
 			if (screen instanceof MerchantScreen) {
-				ScreenEvents.afterRender(screen).register((shown, graphics, mouseX, mouseY, delta) -> ManualReroll.render(graphics, shown.width, shown.height));
+				ScreenEvents.afterExtract(screen).register((shown, graphics, mouseX, mouseY, delta) -> ManualReroll.render(graphics, shown.width, shown.height));
 			}
 			if (screen instanceof MerchantScreen && lastVillager != null && Job.ofFresh(lastVillager) != null) {
 				Villager villager = lastVillager;
-				Screens.getButtons(screen).add(Button.builder(Component.literal("Choose trade..."), b -> {
+				Screens.getWidgets(screen).add(Button.builder(Component.literal("Choose trade..."), b -> {
 					mc.player.closeContainer();
 					mc.setScreen(new TradePickerScreen(null, villager));
 				}).bounds(width / 2 - 50, Math.max(2, height / 2 - 108), 100, 20).build());
@@ -131,7 +131,7 @@ public class SMPost implements ClientModInitializer {
 	}
 
 	private static KeyMapping key(String name, int code, KeyMapping.Category category) {
-		return KeyBindingHelper.registerKeyBinding(
+		return KeyMappingHelper.registerKeyMapping(
 				new KeyMapping("key.smpost." + name, InputConstants.Type.KEYSYM, code, category));
 	}
 
@@ -174,6 +174,6 @@ public class SMPost implements ClientModInitializer {
 	}
 
 	static void say(Minecraft mc, String text) {
-		if (mc.player != null) mc.player.displayClientMessage(Component.literal("[SMPost] " + text), false);
+		if (mc.player != null) mc.player.sendSystemMessage(Component.literal("[SMPost] " + text));
 	}
 }

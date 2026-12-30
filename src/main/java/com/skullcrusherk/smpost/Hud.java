@@ -2,7 +2,7 @@ package com.skullcrusherk.smpost;
 
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
@@ -80,13 +80,13 @@ public class Hud {
 		}
 	}
 
-	public static void render(GuiGraphics graphics, DeltaTracker delta) {
+	public static void render(GuiGraphicsExtractor graphics, DeltaTracker delta) {
 		Minecraft mc = Minecraft.getInstance();
 		if (!Config.get().hud || mc.options.hideGui || mc.level == null || mc.player == null || mc.screen instanceof HudEditorScreen) return;
 		for (Placed placed : layout(mc, graphics.guiWidth(), graphics.guiHeight(), false)) draw(graphics, mc, placed);
 	}
 
-	static void draw(GuiGraphics graphics, Minecraft mc, Placed placed) {
+	static void draw(GuiGraphicsExtractor graphics, Minecraft mc, Placed placed) {
 		Element element = placed.element;
 		graphics.pose().pushMatrix();
 		graphics.pose().translate(placed.x, placed.y);
@@ -99,12 +99,12 @@ public class Hud {
 				graphics.pose().pushMatrix();
 				graphics.pose().translate(x - 1, y - 1);
 				graphics.pose().scale(0.625F, 0.625F);
-				graphics.renderItem(line.icon, 0, 0);
+				graphics.item(line.icon, 0, 0);
 				graphics.pose().popMatrix();
 				x += ICON;
 			}
 			for (Part part : line.parts) {
-				graphics.drawString(mc.font, part.text, x, y, part.color);
+				graphics.text(mc.font, part.text, x, y, part.color);
 				x += mc.font.width(part.text);
 			}
 			y += LINE;

@@ -4,7 +4,7 @@ import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
@@ -18,7 +18,7 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.EnchantmentTags;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.inventory.AnvilMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantment;
@@ -427,7 +427,7 @@ public class AutoAnvil {
 		asking = false;
 		wantedGear = at(gearSlot).copy();
 		for (int slot = 0; slot < RESULT; slot++) {
-			if (!at(slot).isEmpty()) click(mc, slot, ClickType.QUICK_MOVE);
+			if (!at(slot).isEmpty()) click(mc, slot, ContainerInput.QUICK_MOVE);
 		}
 		waited = 0;
 		phase = Phase.CLEARING;
@@ -447,10 +447,10 @@ public class AutoAnvil {
 			}
 			case PLACING -> {
 				AnvilPlan.Node node = steps.get(step);
-				click(mc, places.get(node.left()), ClickType.PICKUP);
-				click(mc, 0, ClickType.PICKUP);
-				click(mc, places.get(node.right()), ClickType.PICKUP);
-				click(mc, 1, ClickType.PICKUP);
+				click(mc, places.get(node.left()), ContainerInput.PICKUP);
+				click(mc, 0, ContainerInput.PICKUP);
+				click(mc, places.get(node.right()), ContainerInput.PICKUP);
+				click(mc, 1, ContainerInput.PICKUP);
 				waited = 0;
 				phase = Phase.CHECKING;
 			}
@@ -468,8 +468,8 @@ public class AutoAnvil {
 				}
 				// The first piece's old spot is free now.
 				int spot = places.get(node.left());
-				click(mc, RESULT, ClickType.PICKUP);
-				click(mc, spot, ClickType.PICKUP);
+				click(mc, RESULT, ContainerInput.PICKUP);
+				click(mc, spot, ContainerInput.PICKUP);
 				places.put(node, spot);
 				waited = 0;
 				phase = Phase.TAKEN;
@@ -531,15 +531,15 @@ public class AutoAnvil {
 		return true;
 	}
 
-	private static void click(Minecraft mc, int slot, ClickType type) {
-		mc.gameMode.handleInventoryMouseClick(menu.containerId, slot, 0, type, mc.player);
+	private static void click(Minecraft mc, int slot, ContainerInput type) {
+		mc.gameMode.handleContainerInput(menu.containerId, slot, 0, type, mc.player);
 	}
 
 	// The panel
 
 	private static void rebuild(Minecraft mc) {
 		if (screen == null || mc.screen != screen) return;
-		List<AbstractWidget> buttons = Screens.getButtons(screen);
+		List<AbstractWidget> buttons = Screens.getWidgets(screen);
 		buttons.removeAll(widgets);
 		widgets.clear();
 
@@ -676,13 +676,13 @@ public class AutoAnvil {
 		}
 
 		@Override
-		protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+		protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
 			Font font = Minecraft.getInstance().font;
 			graphics.fill(getX(), getY(), getX() + width, getY() + height, 0xF81B1C21);
 			graphics.fill(getX(), getY(), getX() + width, getY() + 2, COLOR);
-			graphics.drawString(font, "Auto anvil", getX() + 6, getY() + 7, 0xFFFFFFFF);
+			graphics.text(font, "Auto anvil", getX() + 6, getY() + 7, 0xFFFFFFFF);
 			if (outlineX >= 0) graphics.fill(outlineX - 1, outlineY - 1, outlineX + 21, outlineY + 21, COLOR);
-			for (int i = 0; i < text.size(); i++) graphics.drawString(font, text.get(i), getX() + 6, textY + i * 10, colors.get(i));
+			for (int i = 0; i < text.size(); i++) graphics.text(font, text.get(i), getX() + 6, textY + i * 10, colors.get(i));
 		}
 
 		@Override

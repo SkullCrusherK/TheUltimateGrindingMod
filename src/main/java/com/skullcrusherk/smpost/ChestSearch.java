@@ -6,7 +6,7 @@ import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -159,7 +159,7 @@ public class ChestSearch {
 	}
 
 	/** Outline matching slots, shulker boxes with a match inside, and ender chests when the item is in yours. */
-	private static void outlineSlots(GuiGraphics graphics, AbstractContainerScreen<?> screen) {
+	private static void outlineSlots(GuiGraphicsExtractor graphics, AbstractContainerScreen<?> screen) {
 		int left = ((AbstractContainerScreenAccessor) screen).smpost$left();
 		int top = ((AbstractContainerScreenAccessor) screen).smpost$top();
 		for (Slot slot : screen.getMenu().slots) {
@@ -195,7 +195,7 @@ public class ChestSearch {
 		if (screen instanceof ContainerScreen && height < 268) return; // a double chest would cover it
 
 		EditBox box = bar(mc, width, height);
-		Screens.getButtons(screen).add(box);
+		Screens.getWidgets(screen).add(box);
 		ScreenKeyboardEvents.allowKeyPress(screen).register((current, event) -> {
 			if (!box.isFocused()) return true;
 			// Otherwise typing "e" would close the inventory.
@@ -206,13 +206,13 @@ public class ChestSearch {
 		ScreenMouseEvents.beforeMouseClick(screen).register((current, event) -> {
 			if (box.isFocused() && !box.isMouseOver(event.x(), event.y())) current.setFocused(null);
 		});
-		ScreenEvents.afterRender(screen).register((current, graphics, mouseX, mouseY, delta) -> {
+		ScreenEvents.afterExtract(screen).register((current, graphics, mouseX, mouseY, delta) -> {
 			if (!isActive()) return;
 			outlineSlots(graphics, (AbstractContainerScreen<?>) current);
 			String text = result();
 			int textWidth = mc.font.width(text);
 			graphics.fill(width / 2 - textWidth / 2 - 4, box.getY() - 14, width / 2 + textWidth / 2 + 4, box.getY() - 2, 0xC0101115);
-			graphics.drawString(mc.font, text, width / 2 - textWidth / 2, box.getY() - 12, 0xFF000000 | COLOR);
+			graphics.text(mc.font, text, width / 2 - textWidth / 2, box.getY() - 12, 0xFF000000 | COLOR);
 		});
 	}
 

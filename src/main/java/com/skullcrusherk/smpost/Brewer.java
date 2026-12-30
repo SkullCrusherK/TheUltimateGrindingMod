@@ -13,7 +13,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.BrewingStandMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -233,7 +233,7 @@ public class Brewer {
 		if (phase == Phase.IDLE) phase = Phase.NEXT;
 		SMPost.say(mc, "Brewing " + batchCount * 3 + " " + potionName + ". Don't move around! Press " + SMPost.pickKeyName() + " to stop.");
 		// Also above the hotbar, where it's hard to miss.
-		mc.player.displayClientMessage(Component.literal("Don't move around while it brews!").withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD), true);
+		mc.player.sendOverlayMessage(Component.literal("Don't move around while it brews!").withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD));
 	}
 
 	/** Stop every run. */
@@ -453,7 +453,7 @@ public class Brewer {
 		if (slot < Inventory.SELECTION_SIZE) {
 			inventory.setSelectedSlot(slot);
 		} else {
-			mc.gameMode.handleInventoryMouseClick(player.inventoryMenu.containerId, slot, homeSlot, ClickType.SWAP, player);
+			mc.gameMode.handleContainerInput(player.inventoryMenu.containerId, slot, homeSlot, ContainerInput.SWAP, player);
 			swappedWith = slot;
 		}
 	}
@@ -462,7 +462,7 @@ public class Brewer {
 	private static void putBack(Minecraft mc) {
 		if (homeSlot < 0 || mc.player == null) return;
 		if (swappedWith >= 0 && mc.player.containerMenu == mc.player.inventoryMenu) {
-			mc.gameMode.handleInventoryMouseClick(mc.player.inventoryMenu.containerId, swappedWith, homeSlot, ClickType.SWAP, mc.player);
+			mc.gameMode.handleContainerInput(mc.player.inventoryMenu.containerId, swappedWith, homeSlot, ContainerInput.SWAP, mc.player);
 		}
 		mc.player.getInventory().setSelectedSlot(homeSlot);
 		homeSlot = -1;
@@ -518,10 +518,10 @@ public class Brewer {
 		}
 		for (int slot = 0; slot < 3; slot++) {
 			int from = slot;
-			clicks.add(() -> click(mc, from, 0, ClickType.QUICK_MOVE));
+			clicks.add(() -> click(mc, from, 0, ContainerInput.QUICK_MOVE));
 		}
 		// Dragon's breath leaves its bottle behind.
-		if (menu.getSlot(INGREDIENT_SLOT).hasItem()) clicks.add(() -> click(mc, INGREDIENT_SLOT, 0, ClickType.QUICK_MOVE));
+		if (menu.getSlot(INGREDIENT_SLOT).hasItem()) clicks.add(() -> click(mc, INGREDIENT_SLOT, 0, ContainerInput.QUICK_MOVE));
 		after = () -> collected(mc);
 		phase = Phase.CLICKING;
 	}
@@ -539,8 +539,8 @@ public class Brewer {
 		for (int slot = 0; slot < 3 && placed < adding; slot++) {
 			if (menu.getSlot(slot).hasItem()) continue;
 			int target = slot;
-			clicks.add(() -> click(mc, find(Brewer::isWater), 0, ClickType.PICKUP));
-			clicks.add(() -> click(mc, target, 0, ClickType.PICKUP));
+			clicks.add(() -> click(mc, find(Brewer::isWater), 0, ContainerInput.PICKUP));
+			clicks.add(() -> click(mc, target, 0, ContainerInput.PICKUP));
 			placed++;
 		}
 		current.loaded = bottles + placed;
@@ -595,11 +595,11 @@ public class Brewer {
 		int[] from = new int[1];
 		clicks.add(() -> {
 			from[0] = find(stack -> stack.is(item));
-			click(mc, from[0], 0, ClickType.PICKUP);
+			click(mc, from[0], 0, ContainerInput.PICKUP);
 		});
-		clicks.add(() -> click(mc, slot, 1, ClickType.PICKUP));
+		clicks.add(() -> click(mc, slot, 1, ContainerInput.PICKUP));
 		clicks.add(() -> {
-			if (!menu.getCarried().isEmpty()) click(mc, from[0], 0, ClickType.PICKUP);
+			if (!menu.getCarried().isEmpty()) click(mc, from[0], 0, ContainerInput.PICKUP);
 		});
 	}
 
@@ -641,9 +641,9 @@ public class Brewer {
 		menu = null;
 	}
 
-	private static void click(Minecraft mc, int slot, int button, ClickType type) {
+	private static void click(Minecraft mc, int slot, int button, ContainerInput type) {
 		if (slot < 0) return;
-		mc.gameMode.handleInventoryMouseClick(menu.containerId, slot, button, type, mc.player);
+		mc.gameMode.handleContainerInput(menu.containerId, slot, button, type, mc.player);
 	}
 
 	private static int find(Predicate<ItemStack> wanted) {

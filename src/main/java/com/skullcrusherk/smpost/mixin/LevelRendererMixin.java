@@ -6,7 +6,7 @@ import com.skullcrusherk.smpost.EndCities;
 import com.skullcrusherk.smpost.MiningColors;
 import net.minecraft.client.Camera;
 import net.minecraft.client.renderer.LevelRenderer;
-import net.minecraft.client.renderer.state.LevelRenderState;
+import net.minecraft.client.renderer.state.level.LevelRenderState;
 import net.minecraft.gizmos.Gizmos;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -23,7 +23,7 @@ public class LevelRendererMixin {
 		try (Gizmos.TemporaryCollection ignored = ((LevelRenderer) (Object) this).collectPerFrameGizmos()) {
 			ChestSearch.draw();
 			EndCities.draw(camera);
-			if (mining) state.blockBreakingRenderStates.forEach(block -> MiningColors.draw(block.blockPos, block.progress));
+			if (mining) state.blockBreakingRenderStates.forEach(block -> MiningColors.draw(block.blockPos(), block.progress()));
 		}
 		if (mining) state.blockBreakingRenderStates.clear();
 	}

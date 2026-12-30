@@ -1,6 +1,6 @@
 package com.skullcrusherk.smpost;
 
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 
 import java.util.List;
@@ -31,9 +31,9 @@ public class AnvilOptionsScreen extends MenuScreen {
 	}
 
 	@Override
-	public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
-		super.render(graphics, mouseX, mouseY, delta);
-		graphics.drawString(font, "Combine books to max level", left, top + 2, 0xFFECECF1);
-		graphics.drawString(font, FlatButton.fit(font, "Like two Protection III books making Protection IV", right - left), left, top + 14, 0xFFA9ABB7, false);
+	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+		super.extractRenderState(graphics, mouseX, mouseY, delta);
+		graphics.text(font, "Combine books to max level", left, top + 2, 0xFFECECF1);
+		graphics.text(font, FlatButton.fit(font, "Like two Protection III books making Protection IV", right - left), left, top + 14, 0xFFA9ABB7, false);
 	}
 }

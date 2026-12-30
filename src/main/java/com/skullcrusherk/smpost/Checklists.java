@@ -148,7 +148,7 @@ public class Checklists {
 			if (!world.villagers.computeIfAbsent(goal, key -> new LinkedHashSet<>()).add(villager.getStringUUID())) continue;
 			changed = true;
 			if (isNew && world.goals.contains(goal)) {
-				mc.player.displayClientMessage(Component.literal("\u2714 " + Goals.label(mc, goal) + " checked off!").withColor(0x55FF55), true);
+				mc.player.sendOverlayMessage(Component.literal("\u2714 " + Goals.label(mc, goal) + " checked off!").withColor(0x55FF55));
 			}
 		}
 		if (changed) save();

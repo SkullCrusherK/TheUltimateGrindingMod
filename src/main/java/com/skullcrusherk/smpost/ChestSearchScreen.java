@@ -1,6 +1,6 @@
 package com.skullcrusherk.smpost;
 
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
@@ -34,16 +34,16 @@ public class ChestSearchScreen extends Screen {
 	}
 
 	@Override
-	public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+	public void renderBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
 		// Keep the world clear so the highlighted chests are easy to see.
 	}
 
 	@Override
-	public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
-		super.render(graphics, mouseX, mouseY, delta);
+	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+		super.extractRenderState(graphics, mouseX, mouseY, delta);
 		String text = ChestSearch.isActive() ? ChestSearch.result() : "Finds items in chests and villagers you've opened";
 		graphics.fill(width / 2 - font.width(text) / 2 - 4, height - 38, width / 2 + font.width(text) / 2 + 4, height - 25, 0xA0101115);
-		graphics.drawCenteredString(font, text, width / 2, height - 35, 0xFFFFC73A);
+		graphics.centeredText(font, text, width / 2, height - 35, 0xFFFFC73A);
 	}
 
 	@Override

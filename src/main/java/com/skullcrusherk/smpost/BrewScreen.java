@@ -1,6 +1,6 @@
 package com.skullcrusherk.smpost;
 
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -207,18 +207,18 @@ public class BrewScreen extends MenuScreen {
 	}
 
 	@Override
-	public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
-		super.render(graphics, mouseX, mouseY, delta);
+	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+		super.extractRenderState(graphics, mouseX, mouseY, delta);
 		int space = right - middle;
 		int y = top + 66;
-		graphics.drawString(font, "You need:", middle, y, 0xFFA9ABB7);
+		graphics.text(font, "You need:", middle, y, 0xFFA9ABB7);
 		y += 11;
 		for (Need need : needs) {
 			int end = canFind(need) ? right - FIND_WIDTH - 4 : right;
 			String amountText = need.maybe ? need.have > 0 ? "\u2714" : "if empty" : Math.min(need.have, 999) + "/" + need.need;
 			int color = need.maybe && need.have == 0 ? 0xFFFFD24A : need.met() ? 0xFF7FDB9A : 0xFFFF7B72;
-			graphics.drawString(font, FlatButton.fit(font, need.name, end - middle - font.width(amountText) - 6), middle, y, color);
-			graphics.drawString(font, amountText, end - font.width(amountText), y, color);
+			graphics.text(font, FlatButton.fit(font, need.name, end - middle - font.width(amountText) - 6), middle, y, color);
+			graphics.text(font, amountText, end - font.width(amountText), y, color);
 			y += NEED_LINE;
 		}
 
@@ -236,6 +236,6 @@ public class BrewScreen extends MenuScreen {
 			summary = "Takes about " + Brewer.clock(seconds) + " in " + standsUsed() + (standsUsed() == 1 ? " stand" : " stands");
 			color = 0xFFECECF1;
 		}
-		graphics.drawString(font, FlatButton.fit(font, summary, space), middle, bottom - 32, color);
+		graphics.text(font, FlatButton.fit(font, summary, space), middle, bottom - 32, color);
 	}
 }

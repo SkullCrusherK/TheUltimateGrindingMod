@@ -1,6 +1,6 @@
 package com.skullcrusherk.smpost;
 
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
@@ -113,12 +113,12 @@ public class HudEditorScreen extends Screen {
 	}
 
 	@Override
-	public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+	public void renderBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
 		graphics.fill(0, 0, width, height, 0x50000000);
 	}
 
 	@Override
-	public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
 		Hud.Placed hovered = at(mouseX, mouseY);
 		String tip = "Drag to move. Scroll or drag a corner to resize. Right-click to reset one.";
 		for (Hud.Placed placed : layout()) {
@@ -138,8 +138,8 @@ public class HudEditorScreen extends Screen {
 		}
 		int half = font.width(tip) / 2 + 6;
 		graphics.fill(width / 2 - half, height - 42, width / 2 + half, height - 28, 0xE0141519);
-		graphics.drawCenteredString(font, tip, width / 2, height - 39, 0xFFECECF1);
-		super.render(graphics, mouseX, mouseY, delta);
+		graphics.centeredText(font, tip, width / 2, height - 39, 0xFFECECF1);
+		super.extractRenderState(graphics, mouseX, mouseY, delta);
 	}
 
 	@Override

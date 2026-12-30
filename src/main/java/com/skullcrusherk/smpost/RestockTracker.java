@@ -97,7 +97,7 @@ public class RestockTracker {
 		if (entry == null || !entry.used) return;
 
 		long now = mc.level.getGameTime();
-		long day = mc.level.getDayTime() / 24000L;
+		long day = mc.level.getOverworldClockTime() / 24000L;
 		if (day != entry.restockDay || now - entry.lastRestock > HALF_DAY) entry.restocksToday = 0;
 		boolean allowed = entry.restocksToday == 0
 				|| (entry.restocksToday < 2 && now - entry.lastRestock > SECOND_RESTOCK_DELAY);
@@ -113,12 +113,12 @@ public class RestockTracker {
 		if (!wasOut) return;
 
 		if (Config.get().restockSound) mc.player.playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 0.6F, 1.4F);
-		mc.player.displayClientMessage(
-				Component.empty().append(professionName(worker)).append(" restocked!").withColor(Stock.READY.color), true);
+		mc.player.sendOverlayMessage(
+				Component.empty().append(professionName(worker)).append(" restocked!").withColor(Stock.READY.color));
 	}
 
 	private static void checkEarshot(Minecraft mc) {
-		long time = mc.level.getDayTime() % 24000L;
+		long time = mc.level.getOverworldClockTime() % 24000L;
 		if (time < 2000 || time > 9000) return; // villagers only work in this window
 
 		Set<UUID> heard = new HashSet<>();

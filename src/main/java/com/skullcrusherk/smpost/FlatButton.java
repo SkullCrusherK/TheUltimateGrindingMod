@@ -2,7 +2,7 @@ package com.skullcrusherk.smpost;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
@@ -56,7 +56,7 @@ public class FlatButton extends AbstractButton {
 	}
 
 	@Override
-	protected void renderContents(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+	protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
 		Font font = Minecraft.getInstance().font;
 		int x = getX();
 		int y = getY();
@@ -77,10 +77,10 @@ public class FlatButton extends AbstractButton {
 			} else {
 				graphics.fill(x + 6, box + 1, x + 14, box + 9, 0xFF141519);
 			}
-			graphics.drawString(font, fit(font, getMessage().getString(), width - 24), x + 20, textY, checked ? 0xFF7FDB9A : color);
+			graphics.text(font, fit(font, getMessage().getString(), width - 24), x + 20, textY, checked ? 0xFF7FDB9A : color);
 		} else {
 			String text = fit(font, getMessage().getString(), width - 4);
-			graphics.drawString(font, text, left ? x + 6 : x + (width - font.width(text)) / 2, textY, color);
+			graphics.text(font, text, left ? x + 6 : x + (width - font.width(text)) / 2, textY, color);
 		}
 	}
 

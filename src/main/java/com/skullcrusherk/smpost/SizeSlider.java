@@ -2,7 +2,7 @@ package com.skullcrusherk.smpost;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.network.chat.Component;
 
@@ -36,7 +36,7 @@ public class SizeSlider extends AbstractSliderButton {
 	}
 
 	@Override
-	public void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+	public void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
 		Font font = Minecraft.getInstance().font;
 		int x = getX();
 		int y = getY();
@@ -44,6 +44,6 @@ public class SizeSlider extends AbstractSliderButton {
 		graphics.fill(x, y, x + width, y + height, isHoveredOrFocused() ? 0xFF3D404B : 0xFF33353F);
 		graphics.fill(x, y + height - 2, knob, y + height, color);
 		graphics.fill(knob, y, knob + 6, y + height, color);
-		graphics.drawCenteredString(font, getMessage(), x + width / 2, y + (height - 8) / 2, 0xFFFFFFFF);
+		graphics.centeredText(font, getMessage(), x + width / 2, y + (height - 8) / 2, 0xFFFFFFFF);
 	}
 }
