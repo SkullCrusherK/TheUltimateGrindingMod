@@ -35,6 +35,11 @@ public class PlayTest implements FabricClientGameTest {
 		c.runOnClient(mc -> mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, new BlockHitResult(Vec3.atCenterOf(pos), side, pos, false)));
 		c.waitTicks(10);
 	}
+	static java.util.Map<String, Hud.Placed> lists(Minecraft mc, HudEditorScreen s) {
+		java.util.Map<String, Hud.Placed> m = new java.util.TreeMap<>();
+		for (Hud.Placed p : Hud.layout(mc, s.width, s.height, true, null)) if (p.element().id().startsWith("list:")) m.put(p.element().id(), p);
+		return m;
+	}
 	String chat() { return ""; }
 
 	@Override public void runTest(ClientGameTestContext context) {
@@ -78,6 +83,51 @@ public class PlayTest implements FabricClientGameTest {
 				c.runOnClient(mc -> ChestSearch.setQuery("elytra")); c.waitTicks(20); shot("chest-search");
 				String r = c.computeOnClient(mc -> ChestSearch.result()); System.out.println("@@INFO search: " + r);
 				c.setScreen(ChestSearchScreen::new); c.waitTicks(5); shot("chest-search-bar"); c.runOnClient(mc -> ChestSearch.setQuery(""));
+			});
+			part("ender chest", () -> {
+				clear();
+				cmd("setblock 0 -60 3 ender_chest", "setblock 8 -60 8 ender_chest", "item replace entity @a enderchest.3 with totem_of_undying");
+				stand(0.5, -60, 0.5, 0, 20); use(new BlockPos(0, -60, 3), Direction.NORTH); c.waitTicks(20);
+				c.runOnClient(mc -> mc.player.closeContainer()); c.waitTicks(5);
+				c.runOnClient(mc -> ChestSearch.setQuery("totem")); c.waitTicks(20); shot("ender-chest");
+				java.lang.reflect.Field f = ChestSearch.class.getDeclaredField("enderChests"); f.setAccessible(true);
+				int n = c.computeOnClient(mc -> ((List<?>) f.get(null)).size()); System.out.println("@@INFO ender chests lit " + n + ", " + c.computeOnClient(mc -> ChestSearch.result()));
+				c.runOnClient(mc -> ChestSearch.setQuery("bedrock")); c.waitTicks(15);
+				int none = c.computeOnClient(mc -> ((List<?>) f.get(null)).size());
+				c.runOnClient(mc -> ChestSearch.setQuery(""));
+				if (n != 2 || none != 0) throw new IllegalStateException("lit " + n + ", without a match " + none);
+			});
+			part("moving checklists", () -> {
+				c.runOnClient(mc -> {
+					for (String name : new String[] {"Farm", "Farm", "Base"}) { Checklists.CustomList l = new Checklists.CustomList(); l.name = name; for (int i = 0; i < 3; i++) { Checklists.Item it = new Checklists.Item(); it.text = "Thing " + i; l.items.add(it); } Checklists.get(mc).lists.add(l); }
+					Checklists.save();
+					java.lang.reflect.Field w = Checklists.class.getDeclaredField("worlds"); w.setAccessible(true); w.set(null, null);
+				});
+				c.setScreen(() -> new HudEditorScreen(null)); c.waitTicks(3);
+				HudEditorScreen s = new HudEditorScreen(null);
+				c.setScreen(() -> s); c.waitTicks(3); shot("lists-before");
+				for (int turn = 0; turn < 3; turn++) {
+					final int t = turn;
+					c.runOnClient(mc -> {
+						java.util.Map<String, Hud.Placed> before = lists(mc, s);
+						if (before.size() != 3) throw new IllegalStateException("lists " + before.keySet());
+						String id = "list:" + Checklists.get(mc).lists.get(t).id; Hud.Placed p = before.get(id);
+						double x = p.x() + 5, y = p.y() + 5;
+						var info = new net.minecraft.client.input.MouseButtonInfo(0, 0);
+						s.mouseClicked(new net.minecraft.client.input.MouseButtonEvent(x, y, info), false);
+						for (int i = 1; i <= 10; i++) s.mouseDragged(new net.minecraft.client.input.MouseButtonEvent(x + i * (8 + t), y + i, info), 8, 1);
+						s.mouseReleased(new net.minecraft.client.input.MouseButtonEvent(x + 80 + 10 * t, y + 10, info));
+						java.util.Map<String, Hud.Placed> after = lists(mc, s);
+						for (String k : before.keySet()) {
+							int dx = after.get(k).x() - before.get(k).x(), dy = after.get(k).y() - before.get(k).y();
+							boolean right = k.equals(id) ? dx != 0 && dy != 0 : dx == 0 && dy == 0;
+							System.out.println("@@INFO moved " + t + ": " + (k.equals(id) ? "dragged" : "other") + " by " + dx + "," + dy);
+							if (!right) throw new IllegalStateException("list " + k + " moved by " + dx + "," + dy);
+						}
+					});
+				}
+				c.waitTicks(3); shot("lists-after");
+				c.runOnClient(mc -> { Checklists.get(mc).lists.clear(); Config.get().hudPlaces.clear(); });
 			});
 			part("auto anvil", () -> {
 				clear();
