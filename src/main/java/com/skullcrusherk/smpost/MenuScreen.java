@@ -149,9 +149,9 @@ public abstract class MenuScreen extends Screen {
 	}
 
 	/** A row in a menu. The switch and the button are both optional; the detail shows when you hover. */
-	protected record Setting(Section section, String name, String about, Boolean on, Consumer<Boolean> set, String button, Runnable open, String detail, ItemStack icon) {
+	protected record Setting(Section section, String name, String about, Boolean on, Consumer<Boolean> set, String button, Runnable open, String detail, ItemStack icon, boolean beta) {
 		Setting(Section section, String name, String about, Boolean on, Consumer<Boolean> set, String button, Runnable open) {
-			this(section, name, about, on, set, button, open, null, ItemStack.EMPTY);
+			this(section, name, about, on, set, button, open, null, ItemStack.EMPTY, false);
 		}
 
 		Setting(Section section, String name, String about, Boolean on, Consumer<Boolean> set) {
@@ -159,11 +159,15 @@ public abstract class MenuScreen extends Screen {
 		}
 
 		Setting detail(String text) {
-			return new Setting(section, name, about, on, set, button, open, text, icon);
+			return new Setting(section, name, about, on, set, button, open, text, icon, beta);
 		}
 
 		Setting icon(ItemStack stack) {
-			return new Setting(section, name, about, on, set, button, open, detail, stack);
+			return new Setting(section, name, about, on, set, button, open, detail, stack, beta);
+		}
+
+		Setting markBeta() {
+			return new Setting(section, name, about, on, set, button, open, detail, icon, true);
 		}
 	}
 
@@ -173,7 +177,7 @@ public abstract class MenuScreen extends Screen {
 			setting.set.accept(!setting.on);
 			Config.save();
 			refresh();
-		}));
+		}).beta(setting.beta));
 		if (setting.button != null) {
 			row(new FlatButton(x + cell - 50, y, 50, SettingRow.HEIGHT, setting.button, setting.open).accent(setting.section.color));
 		}

@@ -31,11 +31,14 @@ public class Config {
 	public Map<String, Float> itemSizes = new HashMap<>();
 	/** Whether the starting items were added, so ones the player removes stay removed. */
 	public boolean itemPresetsAdded;
-	public boolean highlight = true;
+	/** Restock highlights and sounds are still in beta, so they start off. */
+	public boolean highlight;
+	/** Whether they were turned off once for players who had them from before. */
+	public boolean restockBeta;
 	/** How far away (in blocks) villagers are highlighted. */
 	public int highlightRange = 48;
 	public boolean restockCounts = true;
-	public boolean restockSound = true;
+	public boolean restockSound;
 	public boolean cureTimer = true;
 	/** Check off villagers when their trades are opened. */
 	public boolean autoCheck = true;
@@ -78,6 +81,12 @@ public class Config {
 			}
 		} catch (Exception e) {
 			SMPost.LOGGER.warn("Could not read {}, using defaults", path, e);
+		}
+		if (!instance.restockBeta) {
+			instance.highlight = false;
+			instance.restockSound = false;
+			instance.restockBeta = true;
+			save();
 		}
 		if (instance.hudPlaces == null) instance.hudPlaces = new HashMap<>();
 		if (instance.itemSizes == null) instance.itemSizes = new HashMap<>();

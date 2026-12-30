@@ -112,6 +112,7 @@ public class RestockTracker {
 		entry.stock = Stock.READY;
 		if (!wasOut) return;
 
+		if (!Config.get().restockSound && !Config.get().highlight) return;
 		if (Config.get().restockSound) mc.player.playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 0.6F, 1.4F);
 		mc.player.sendOverlayMessage(
 				Component.empty().append(professionName(worker)).append(" restocked!").withColor(Stock.READY.color));

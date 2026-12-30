@@ -23,7 +23,7 @@ Points you to your next SMP goal. A client-side Fabric mod for Minecraft 1.21.11
 
 ## Villagers
 
-- **Restock highlights:** open a villager once to track it. Red is sold out, green is ready, and yellow may have
+- **Restock highlights and sound (beta, off by default):** open a villager once to track it. Red is sold out, green is ready, and yellow may have
   restocked while you were too far away to hear it (about 16 blocks).
 - **Cure timer:** shows the possible range, because the server keeps the exact time secret.
 
@@ -56,7 +56,7 @@ Every world and server keeps its own checklists.
 
 SMPost remembers what was in every chest, barrel, shulker box, hopper and dispenser you open, then lights up the
 ones with your item within 64 blocks. If someone else moves things, it won't know until you open that chest again.
-It also says when the item is in your ender chest, and lights up ender chests nearby and in your inventory in purple.
+It also counts what's in your own inventory, says when the item is in your ender chest, and lights up ender chests nearby and in your inventory in purple.
 
 It finds villagers too. Open one once and SMPost remembers its trades, so searching "mending" or "stick" outlines
 everyone who sells or buys it in blue, and shows the lowest price. You can also search for a job, like "fletcher".
