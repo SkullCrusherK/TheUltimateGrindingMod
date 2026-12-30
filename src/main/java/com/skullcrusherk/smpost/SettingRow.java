@@ -53,10 +53,6 @@ public class SettingRow extends AbstractButton {
 		graphics.fill(x, y, x + width, y + height, on != null && isHoveredOrFocused() ? 0xFF31333C : 0xFF26272E);
 		if (!icon.isEmpty()) graphics.item(icon, x + 7, y + 7);
 		int textX = x + 8 + indent();
-<<<<<<< HEAD
-		graphics.text(font, FlatButton.fit(font, getMessage().getString(), textSpace()), textX, y + 5, 0xFFECECF1);
-		graphics.text(font, FlatButton.fit(font, about, textSpace()), textX, y + 17, 0xFFA9ABB7, false);
-=======
 		graphics.text(font, FlatButton.fit(font, getMessage().getString(), textSpace() - (beta ? 34 : 0)), textX, y + 5, 0xFFECECF1);
 		if (beta) {
 			int box = textX + font.width(FlatButton.fit(font, getMessage().getString(), textSpace() - 34)) + 5;
@@ -66,7 +62,6 @@ public class SettingRow extends AbstractButton {
 			graphics.text(font, "Beta", box + 3, y + 5, 0xFFFFC73A, false);
 		}
 		graphics.text(font, FlatButton.fit(font, about, textSpace()), textX, y + 17, 0xFFA9ABB7, false);
->>>>>>> abccd43 (Search the player's inventory, remember opened ender chests, and mark restock highlights as beta)
 		if (on == null) return;
 
 		int track = x + width - 34;
