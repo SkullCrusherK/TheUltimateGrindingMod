@@ -7,7 +7,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        b: ['1.21.11']
+        b: ['1.21.11', '26.1', '26.2']
     steps:
       - uses: actions/checkout@v6
         with: { path: t }
@@ -22,8 +22,8 @@ jobs:
           cd m; mkdir -p src/gametest; cp -r ../t/gt/* src/gametest/
           printf '\nfabricApi {\n\tconfigureTests {\n\t\tcreateSourceSet = true\n\t\tmodId = "smpost-test"\n\t\tenableGameTests = false\n\t\tenableClientGameTests = true\n\t}\n}\n' >> build.gradle
           chmod +x gradlew
-          timeout 1800 xvfb-run -a -s "-screen 0 1920x1080x24" ./gradlew runClientGameTest 2>&1 | grep -vE 'Download|DataFixer'
+          timeout 1800 xvfb-run -a -s "-screen 0 1280x800x24" ./gradlew runClientGameTest 2>&1 | grep -vE 'Download|DataFixer'
           mkdir -p ../shots; find . -path ./build/tmp -prune -o -name '*.png' -path '*screenshots*' -print -exec cp {} ../shots/ \;
-          sudo apt-get install -y -qq webp >/dev/null; for f in ../shots/*.png; do cwebp -quiet -q 95 $f -o /tmp/o.webp; echo "@@IMG $(basename $f .png)"; base64 -w 3000 /tmp/o.webp | sed 's/^/@@B /'; done; echo '@@END'
+          sudo apt-get install -y -qq webp >/dev/null; for f in ../shots/*V-*.png; do cwebp -quiet -q 90 $f -o /tmp/o.webp; echo "@@IMG ${{ matrix.b }}_$(basename $f .png)"; base64 -w 3000 /tmp/o.webp | sed 's/^/@@B /'; done; echo '@@END'
       - uses: actions/upload-artifact@v7
         with: { name: 'shots-${{ matrix.b }}', path: shots }
