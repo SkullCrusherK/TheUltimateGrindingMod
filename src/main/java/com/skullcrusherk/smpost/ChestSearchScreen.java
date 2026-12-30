@@ -34,7 +34,7 @@ public class ChestSearchScreen extends Screen {
 	}
 
 	@Override
-	public void renderBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+	public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
 		// Keep the world clear so the highlighted chests are easy to see.
 	}
 
