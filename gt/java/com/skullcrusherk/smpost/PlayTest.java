@@ -14,7 +14,8 @@ public class PlayTest implements FabricClientGameTest {
 	void cmd(String... all) { for (String s : all) server.runCommand(s); c.waitTicks(3); }
 	void shot(String n) { c.takeScreenshot(TestScreenshotOptions.of(n).withSize(1920, 1080)); }
 	void cam(String at, int fov) { cmd("tp @a " + at); c.runOnClient(mc -> mc.options.fov().set(fov)); c.waitTicks(15); }
-	void glow(boolean on) {
+	void glow(boolean on) { try { glow0(on); } catch (Exception e) { throw new RuntimeException(e); } }
+	void glow0(boolean on) throws Exception {
 		c.runOnClient(mc -> {
 			Field f = RestockTracker.class.getDeclaredField("ENTRIES"); f.setAccessible(true);
 			Map<UUID, Object> m = (Map<UUID, Object>) f.get(null); m.clear();
