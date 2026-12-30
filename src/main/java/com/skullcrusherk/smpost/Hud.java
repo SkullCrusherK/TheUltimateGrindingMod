@@ -29,6 +29,8 @@ public class Hud {
 		public int x;
 		public int y;
 		public float scale = 1.0F;
+		/** The most lines to show, or 0 for as many as fit. */
+		public int lines;
 	}
 
 	private record Part(String text, int color) { }
@@ -55,7 +57,15 @@ public class Hud {
 	private record Entry(ItemStack icon, String text, boolean done) { }
 
 	/** One movable piece. */
-	public record Element(String id, String name, List<Line> lines) {
+	public record Element(String id, String name, List<Line> lines, boolean shortened) {
+		Element(String id, String name, List<Line> lines) {
+			this(id, name, lines, false);
+		}
+
+		boolean isChecklist() {
+			return id.equals("villagers") || id.startsWith("list:");
+		}
+
 		int width(Minecraft mc) {
 			return lines.stream().mapToInt(line -> line.width(mc)).max().orElse(0) + PAD * 2;
 		}
@@ -69,7 +79,7 @@ public class Hud {
 			if (lines.size() <= maxLines || maxLines < 2) return this;
 			List<Line> shown = new ArrayList<>(lines.subList(0, maxLines - 1));
 			shown.add(Line.of("+" + (lines.size() - shown.size()) + " more", 0xFFB9C1DC));
-			return new Element(id, name, shown);
+			return new Element(id, name, shown, true);
 		}
 	}
 
@@ -83,7 +93,7 @@ public class Hud {
 	public static void render(GuiGraphics graphics, DeltaTracker delta) {
 		Minecraft mc = Minecraft.getInstance();
 		if (!Config.get().hud || mc.options.hideGui || mc.level == null || mc.player == null || mc.screen instanceof HudEditorScreen) return;
-		for (Placed placed : layout(mc, graphics.guiWidth(), graphics.guiHeight(), false)) draw(graphics, mc, placed);
+		for (Placed placed : layout(mc, graphics.guiWidth(), graphics.guiHeight(), false, null)) draw(graphics, mc, placed);
 	}
 
 	static void draw(GuiGraphics graphics, Minecraft mc, Placed placed) {
@@ -112,8 +122,11 @@ public class Hud {
 		graphics.pose().popMatrix();
 	}
 
-	/** Work out where everything goes. The editor also shows examples of pieces that are empty right now. */
-	static List<Placed> layout(Minecraft mc, int screenWidth, int screenHeight, boolean examples) {
+	/**
+	 * Work out where everything goes. The editor also shows examples of pieces that are empty right now, and
+	 * names the piece being dragged so the others don't jump out of its way.
+	 */
+	static List<Placed> layout(Minecraft mc, int screenWidth, int screenHeight, boolean examples, String dragged) {
 		Map<String, Place> places = Config.get().hudPlaces;
 		List<Placed> result = new ArrayList<>();
 		List<Element> stacked = new ArrayList<>();
@@ -123,7 +136,8 @@ public class Hud {
 				stacked.add(element);
 				continue;
 			}
-			Element fitted = element.fit((int) ((screenHeight / place.scale - PAD) / LINE));
+			int most = (int) ((screenHeight / place.scale - PAD) / LINE);
+			Element fitted = element.fit(place.lines > 0 ? Math.min(place.lines, most) : most);
 			int width = Math.round(fitted.width(mc) * place.scale);
 			int height = Math.round(fitted.height() * place.scale);
 			int x = place.fromRight ? screenWidth - place.x - width : place.x;
@@ -132,8 +146,10 @@ public class Hud {
 		}
 
 		// Share the free height, so a long list can't push the others off screen.
+		List<Placed> moved = result.stream().filter(placed -> !placed.element.id.equals(dragged)).toList();
+		int bottom = screenHeight - 50;
 		int y = 4;
-		int room = screenHeight - 50 - y;
+		int room = bottom - y;
 		for (int i = 0; i < stacked.size(); i++) {
 			int laterNeeds = 0;
 			for (Element later : stacked.subList(i + 1, stacked.size())) laterNeeds += later.height() + STACK_GAP;
@@ -142,11 +158,27 @@ public class Hud {
 			if (lines < 1) break;
 			Element fitted = stacked.get(i).fit(lines);
 			if (fitted.lines.size() > lines) continue;
+			int spot = freeSpot(moved, y, fitted.width(mc), fitted.height());
+			if (spot + fitted.height() <= bottom) y = spot;
 			result.add(new Placed(fitted, 3, y, fitted.width(mc), fitted.height(), 1.0F));
 			y += fitted.height() + STACK_GAP;
-			room -= fitted.height() + STACK_GAP;
+			room = bottom - y;
 		}
 		return result;
+	}
+
+	/** The first height, from y down, where a stacked piece doesn't cover one the player moved. */
+	private static int freeSpot(List<Placed> moved, int y, int width, int height) {
+		boolean clear = false;
+		while (!clear) {
+			clear = true;
+			for (Placed other : moved) {
+				if (other.x >= 3 + width || other.x + other.width <= 3 || other.y >= y + height || other.y + other.height <= y) continue;
+				y = other.y + other.height + STACK_GAP;
+				clear = false;
+			}
+		}
+		return y;
 	}
 
 	private static List<Element> elements(Minecraft mc, boolean examples) {
@@ -186,7 +218,7 @@ public class Hud {
 		for (Checklists.CustomList list : world.lists) {
 			if (!list.shown) continue;
 			List<Entry> items = list.items.stream().map(item -> new Entry(Icons.of(item.icon, item.text), item.text, item.done)).toList();
-			all.add(checklist("list:" + list.name, list.name, Icons.of(list.icon, list.name), list.view, 0xFFFFD24A, items));
+			all.add(checklist("list:" + list.id, list.name, Icons.of(list.icon, list.name), list.view, 0xFFFFD24A, items));
 		}
 		return all;
 	}

@@ -28,6 +28,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 /** The villager checklist and the player's own lists. Each world or server has its own set. */
 public class Checklists {
@@ -53,6 +54,8 @@ public class Checklists {
 	}
 
 	public static class CustomList {
+		/** Where it is on screen is saved under this. Names can repeat, so they won't do. */
+		public String id;
 		public String name = "";
 		public String icon;
 		/** Whether it's on screen while playing. */
@@ -181,14 +184,23 @@ public class Checklists {
 			Map<String, World> read = GSON.fromJson(Files.readString(file()), new TypeToken<LinkedHashMap<String, World>>() { }.getType());
 			if (read == null) return;
 			worlds = read;
+			boolean added = false;
 			for (World world : worlds.values()) {
+				Set<String> ids = new LinkedHashSet<>();
 				for (CustomList list : world.lists) {
+					if (list.id == null) {
+						// Older versions used the name, so keeping it keeps the list's spot on screen.
+						list.id = ids.contains(list.name) ? UUID.randomUUID().toString() : list.name;
+						added = true;
+					}
+					ids.add(list.id);
 					// Older versions had "Off" as a view.
 					if (list.view != null) continue;
 					list.view = View.LEFT;
 					list.shown = false;
 				}
 			}
+			if (added) save();
 		} catch (Exception e) {
 			SMPost.LOGGER.warn("Could not read the checklists; keeping the old file as a backup", e);
 			try {

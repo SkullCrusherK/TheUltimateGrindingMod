@@ -21,6 +21,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.EnderChestBlockEntity;
 import net.minecraft.world.phys.AABB;
 import org.lwjgl.glfw.GLFW;
 
@@ -35,6 +37,7 @@ import java.util.stream.Collectors;
 public class ChestSearch {
 	private static final int RANGE = 64;
 	private static final int COLOR = 0xFFC73A;
+	private static final int ENDER_COLOR = 0xC86BFF;
 
 	private static String query = "";
 	/** When looking for certain items, what they can be found by. Then "Sugar" doesn't also find sugar cane. */
@@ -46,6 +49,8 @@ public class ChestSearch {
 	private enum Ender { NO, LOOSE, IN_SHULKER }
 
 	private static Ender ender = Ender.NO;
+	/** Placed ender chests nearby, when what we're looking for is in the player's ender chest. */
+	private static List<AABB> enderChests = List.of();
 
 	public static boolean isActive() {
 		return Config.get().chestSearch && !query.isBlank();
@@ -109,6 +114,7 @@ public class ChestSearch {
 		if (!isActive()) {
 			found = new ArrayList<>();
 			ender = Ender.NO;
+			enderChests = List.of();
 			VillagerMemory.clearSearch();
 			return;
 		}
@@ -138,12 +144,28 @@ public class ChestSearch {
 		}
 		found = boxes;
 		ender = findEnder(mc);
+		enderChests = ender == Ender.NO ? List.of() : placedEnderChests(mc);
 		VillagerMemory.search(mc);
 		items = total;
 		if (!gone.isEmpty()) {
 			gone.forEach(chests::remove);
 			ChestMemory.save();
 		}
+	}
+
+	/** They all hold the same things, so any of them will do, even ones the player never opened. */
+	private static List<AABB> placedEnderChests(Minecraft mc) {
+		List<AABB> boxes = new ArrayList<>();
+		BlockPos center = mc.player.blockPosition();
+		for (int x = (center.getX() - RANGE) >> 4; x <= (center.getX() + RANGE) >> 4; x++) {
+			for (int z = (center.getZ() - RANGE) >> 4; z <= (center.getZ() + RANGE) >> 4; z++) {
+				if (!mc.level.hasChunk(x, z)) continue;
+				for (BlockEntity block : mc.level.getChunk(x, z).getBlockEntities().values()) {
+					if (block instanceof EnderChestBlockEntity && block.getBlockPos().distSqr(center) <= RANGE * RANGE) boxes.add(new AABB(block.getBlockPos()));
+				}
+			}
+		}
+		return boxes;
 	}
 
 	private static Ender findEnder(Minecraft mc) {
@@ -166,7 +188,7 @@ public class ChestSearch {
 			if (!slot.hasItem() || !slot.isActive()) continue;
 			boolean enderChest = ender != Ender.NO && slot.getItem().is(Items.ENDER_CHEST);
 			if (!enderChest && !ChestMemory.matches(slot.getItem())) continue;
-			int color = enderChest ? 0xFFC86BFF : 0xFF000000 | COLOR;
+			int color = enderChest ? 0xFF000000 | ENDER_COLOR : 0xFF000000 | COLOR;
 			int x = left + slot.x - 1;
 			int y = top + slot.y - 1;
 			graphics.fill(x, y, x + 18, y + 1, color);
@@ -182,6 +204,9 @@ public class ChestSearch {
 		if (!isActive()) return;
 		for (AABB box : found) {
 			Gizmos.cuboid(box.inflate(0.01), GizmoStyle.strokeAndFill(0xFF000000 | COLOR, 3.0F, 0x48000000 | COLOR)).setAlwaysOnTop();
+		}
+		for (AABB box : enderChests) {
+			Gizmos.cuboid(box.inflate(0.01), GizmoStyle.strokeAndFill(0xFF000000 | ENDER_COLOR, 3.0F, 0x48000000 | ENDER_COLOR)).setAlwaysOnTop();
 		}
 		for (AABB box : VillagerMemory.distant()) {
 			Gizmos.cuboid(box, GizmoStyle.strokeAndFill(0xFF000000 | VillagerMemory.COLOR, 3.0F, 0x48000000 | VillagerMemory.COLOR)).setAlwaysOnTop();

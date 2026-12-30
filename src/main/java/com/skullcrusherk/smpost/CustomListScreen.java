@@ -27,6 +27,8 @@ public class CustomListScreen extends MenuScreen {
 		addRenderableWidget(new FlatButton(right - 50, top, 50, 18, "Add", this::submit).accent(section.color));
 		addRenderableWidget(new FlatButton(right - 50, top - 26, 50, 18, "Delete", () -> confirm("Delete \"" + list.name + "\"?", "You can't undo this.", () -> {
 			Checklists.get(minecraft).lists.remove(list);
+			Config.get().hudPlaces.remove("list:" + list.id);
+			Config.save();
 			Checklists.save();
 			onClose();
 		})));
