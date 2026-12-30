@@ -21,12 +21,14 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.EnderChestBlockEntity;
 import net.minecraft.world.phys.AABB;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -44,6 +46,8 @@ public class ChestSearch {
 	private static Set<String> exact = Set.of();
 	private static List<AABB> found = new ArrayList<>();
 	private static int items;
+	private static int carried;
+	private static int carriedInShulkers;
 	private static boolean dirty;
 
 	private enum Ender { NO, LOOSE, IN_SHULKER }
@@ -90,20 +94,16 @@ public class ChestSearch {
 		dirty = true;
 	}
 
-	/** Like "3 chests, 128 items". */
+	/** Like "3 chests, 128 items. 12 in your inventory". */
 	public static String result() {
-		String enderText = switch (ender) {
-			case NO -> "";
-			case LOOSE -> "In your ender chest";
-			case IN_SHULKER -> "In a shulker box in your ender chest";
-		};
-		String villagers = VillagerMemory.result();
-		if (found.isEmpty()) {
-			if (ender == Ender.NO) return villagers.isEmpty() ? "Not in any chest or villager you've opened nearby" : villagers;
-			return villagers.isEmpty() ? enderText : villagers + ". " + enderText;
-		}
-		if (ender != Ender.NO) enderText = ". Also " + enderText.substring(0, 1).toLowerCase(Locale.ROOT) + enderText.substring(1);
-		return found.size() + (found.size() == 1 ? " chest, " : " chests, ") + items + (items == 1 ? " item" : " items") + (villagers.isEmpty() ? "" : ". " + villagers) + enderText;
+		List<String> parts = new ArrayList<>();
+		if (carried > 0) parts.add(carried + " in your inventory");
+		if (carriedInShulkers > 0) parts.add(carriedInShulkers + " in shulker boxes you're carrying");
+		if (!found.isEmpty()) parts.add(found.size() + (found.size() == 1 ? " chest, " : " chests, ") + items + (items == 1 ? " item" : " items"));
+		if (ender == Ender.LOOSE) parts.add("In your ender chest");
+		if (ender == Ender.IN_SHULKER) parts.add("In a shulker box in your ender chest");
+		if (!VillagerMemory.result().isEmpty()) parts.add(VillagerMemory.result());
+		return parts.isEmpty() ? "Not in your inventory, or any chest or villager you've opened nearby" : String.join(". ", parts);
 	}
 
 	public static String status() {
@@ -115,6 +115,8 @@ public class ChestSearch {
 			found = new ArrayList<>();
 			ender = Ender.NO;
 			enderChests = List.of();
+			carried = 0;
+			carriedInShulkers = 0;
 			VillagerMemory.clearSearch();
 			return;
 		}
@@ -143,6 +145,8 @@ public class ChestSearch {
 			boxes.add(box);
 		}
 		found = boxes;
+		carried = ChestMemory.carried(mc, false);
+		carriedInShulkers = ChestMemory.carried(mc, true);
 		ender = findEnder(mc);
 		enderChests = ender == Ender.NO ? List.of() : placedEnderChests(mc);
 		VillagerMemory.search(mc);
@@ -153,19 +157,27 @@ public class ChestSearch {
 		}
 	}
 
-	/** They all hold the same things, so any of them will do, even ones the player never opened. */
+	/** Ones the player opened, and any others the game has loaded nearby. They all hold the same things. */
 	private static List<AABB> placedEnderChests(Minecraft mc) {
-		List<AABB> boxes = new ArrayList<>();
+		Set<BlockPos> places = new HashSet<>();
 		BlockPos center = mc.player.blockPosition();
+		boolean gone = ChestMemory.openedEnderChests(mc).keySet().removeIf(key -> {
+			BlockPos pos = BlockPos.of(key);
+			return mc.level.isLoaded(pos) && !mc.level.getBlockState(pos).is(Blocks.ENDER_CHEST);
+		});
+		if (gone) ChestMemory.save();
+		for (long key : ChestMemory.openedEnderChests(mc).keySet()) {
+			if (BlockPos.of(key).distSqr(center) <= RANGE * RANGE) places.add(BlockPos.of(key));
+		}
 		for (int x = (center.getX() - RANGE) >> 4; x <= (center.getX() + RANGE) >> 4; x++) {
 			for (int z = (center.getZ() - RANGE) >> 4; z <= (center.getZ() + RANGE) >> 4; z++) {
 				if (!mc.level.hasChunk(x, z)) continue;
 				for (BlockEntity block : mc.level.getChunk(x, z).getBlockEntities().values()) {
-					if (block instanceof EnderChestBlockEntity && block.getBlockPos().distSqr(center) <= RANGE * RANGE) boxes.add(new AABB(block.getBlockPos()));
+					if (block instanceof EnderChestBlockEntity && block.getBlockPos().distSqr(center) <= RANGE * RANGE) places.add(block.getBlockPos().immutable());
 				}
 			}
 		}
-		return boxes;
+		return places.stream().map(AABB::new).toList();
 	}
 
 	private static Ender findEnder(Minecraft mc) {

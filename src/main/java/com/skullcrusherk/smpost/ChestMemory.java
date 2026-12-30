@@ -107,6 +107,7 @@ public class ChestMemory {
 		if (state.getBlock() instanceof EnderChestBlock) {
 			here(mc);
 			worlds.get(world).computeIfAbsent(ENDER, key -> new HashMap<>()).put(0L, chest);
+			openedEnderChests(mc).put(pos, new Chest());
 			save();
 			ChestSearch.changed();
 			return;
@@ -163,6 +164,22 @@ public class ChestMemory {
 		return worlds.get(world).getOrDefault(ENDER, Map.of()).get(0L);
 	}
 
+	/** Where the player opened ender chests in this dimension. What's inside is kept once for all of them. */
+	public static Map<Long, Chest> openedEnderChests(Minecraft mc) {
+		here(mc);
+		return worlds.get(world).computeIfAbsent(ENDER + "@" + mc.level.dimension().identifier(), key -> new HashMap<>());
+	}
+
+	/** How many matching items the player is carrying. Set nested to count the ones inside shulker boxes instead. */
+	public static int carried(Minecraft mc, boolean nested) {
+		List<Stored> items = new ArrayList<>();
+		Inventory inventory = mc.player.getInventory();
+		for (int i = 0; i < inventory.getContainerSize(); i++) {
+			if (!inventory.getItem(i).isEmpty()) add(items, inventory.getItem(i), false);
+		}
+		return items.stream().filter(stored -> stored.nested == nested && ChestSearch.matches(stored.text)).mapToInt(stored -> stored.count).sum();
+	}
+
 	/** Whether an item, or something inside it, matches the search. */
 	public static boolean matches(ItemStack stack) {
 		List<Stored> found = new ArrayList<>();
@@ -172,7 +189,7 @@ public class ChestMemory {
 
 	public static int count(Minecraft mc) {
 		here(mc);
-		return worlds.get(world).values().stream().mapToInt(Map::size).sum();
+		return worlds.get(world).entrySet().stream().filter(entry -> !entry.getKey().startsWith(ENDER + "@")).mapToInt(entry -> entry.getValue().size()).sum();
 	}
 
 	public static void forgetAll(Minecraft mc) {
