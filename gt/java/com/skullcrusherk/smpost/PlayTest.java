@@ -104,7 +104,7 @@ public class PlayTest implements FabricClientGameTest {
 					java.lang.reflect.Field w = Checklists.class.getDeclaredField("worlds"); w.setAccessible(true); w.set(null, null);
 				});
 				c.setScreen(() -> new HudEditorScreen(null)); c.waitTicks(3);
-				HudEditorScreen s = new HudEditorScreen(null);
+				HudEditorScreen s = c.computeOnClient(mc -> new HudEditorScreen(null));
 				c.setScreen(() -> s); c.waitTicks(3); shot("lists-before");
 				for (int turn = 0; turn < 3; turn++) {
 					final int t = turn;
