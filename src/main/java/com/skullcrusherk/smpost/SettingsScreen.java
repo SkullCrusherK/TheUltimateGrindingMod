@@ -119,11 +119,11 @@ public class SettingsScreen extends MenuScreen {
 					refresh();
 				})));
 
-		all.add(new Setting(Section.CHESTS, "End city arrow", "Points to the next possible spot, " + EndCities.count(minecraft) + " checked", config.endCities, on -> config.endCities = on, "Reset",
-				() -> confirm("Forget the spots you've checked?", "The arrow will point to them again.", () -> {
+		all.add(new Setting(Section.CHESTS, "End city finder", "Marks possible spots, " + EndCities.count(minecraft) + " checked", config.endCities, on -> config.endCities = on, "Reset",
+				() -> confirm("Forget the spots you've checked?", "They'll get markers again.", () -> {
 					EndCities.forgetAll(minecraft);
 					refresh();
-				})).detail("End cities can only be in certain spots, the same ones in every world. This points to the closest one you haven't been to. Many of them are empty."));
+				})).detail("Purple boxes mark every spot within 1,000 blocks where an End city could be. Look near one to see how far it is. Many spots are empty."));
 
 		all.add(new Setting(Section.BREWING, "Auto brewer", "Brews potions in up to 10 stands", null, null, "Open", () -> open(Section.BREWING)));
 

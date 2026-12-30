@@ -3,20 +3,31 @@ package com.skullcrusherk.smpost;
 import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.Holder;
+import net.minecraft.gizmos.GizmoStyle;
+import net.minecraft.gizmos.Gizmos;
+import net.minecraft.gizmos.TextGizmo;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.Biomes;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 /**
- * Points to the nearest place an End city could be. The game splits the End into squares of 20 by 20 chunks,
+ * Marks the places an End city could be, so the player can pick an easy way there. The game splits the End into squares of 20 by 20 chunks,
  * and a city can only start in the first 9 by 9 chunks of each one. That's the same for every seed, so this
  * needs nothing but the player's position. It doesn't know which spots really have a city.
  */
@@ -27,7 +38,20 @@ public class EndCities {
 	private static final int NO_CITIES = 64;
 	/** How close a chunk has to be before we count it as looked at. In blocks. */
 	private static final int LOOKED = 192;
+	/** How far out spots get a marker. In blocks. */
+	private static final int RANGE = 1000;
 	private static final int FARTHEST = 60;
+
+	private static final int COLOR = 0xB45CFF;
+	/** Roughly where the ground is on the big islands. */
+	private static final int HEIGHT = 75;
+	/** Markers past this are drawn this far away in the same direction, so they show at any render distance. */
+	private static final double DRAWN = 100;
+	/** How close to the crosshair a marker has to be to show its distance. In degrees. */
+	private static final double AIMED = 8;
+
+	private record Spot(double x, double z, double distance) { }
+
 	private static final Gson GSON = new Gson();
 
 	/** Spots already looked at, by world. */
@@ -36,9 +60,7 @@ public class EndCities {
 	/** Which chunks of nearby spots we've looked at so far. */
 	private static final Map<String, BitSet> partly = new HashMap<>();
 
-	private static boolean found;
-	private static double targetX;
-	private static double targetZ;
+	private static List<Spot> spots = List.of();
 
 	private static Set<String> checked(Minecraft mc) {
 		if (worlds == null) load();
@@ -48,26 +70,26 @@ public class EndCities {
 
 	public static void tick(Minecraft mc) {
 		if (!Config.get().endCities || mc.level.dimension() != Level.END) {
-			found = false;
+			spots = List.of();
 			return;
 		}
-		if (found && mc.level.getGameTime() % 10 != 0) return;
+		if (mc.level.getGameTime() % 10 != 0) return;
 		look(mc);
-		findNext(mc);
+		spots = findSpots(mc);
 	}
 
 	private static int square(double block) {
 		return Math.floorDiv((int) Math.floor(block / 16), SPACING);
 	}
 
-	/** Mark off spots once every chunk in them has been close enough to see. */
+	/** Mark off spots once every chunk in them has been close enough to see, or can't have a city. */
 	private static void look(Minecraft mc) {
 		Set<String> checked = checked(mc);
 		boolean changed = false;
 		int nearX = square(mc.player.getX());
 		int nearZ = square(mc.player.getZ());
-		for (int x = nearX - 1; x <= nearX + 1; x++) {
-			for (int z = nearZ - 1; z <= nearZ + 1; z++) {
+		for (int x = nearX - 2; x <= nearX + 2; x++) {
+			for (int z = nearZ - 2; z <= nearZ + 2; z++) {
 				String key = x + "," + z;
 				if (checked.contains(key)) continue;
 				BitSet seen = partly.computeIfAbsent(key, k -> new BitSet());
@@ -75,7 +97,7 @@ public class EndCities {
 					int chunkX = x * SPACING + i % SPOT;
 					int chunkZ = z * SPACING + i / SPOT;
 					if (seen.get(i) || !mc.level.getChunkSource().hasChunk(chunkX, chunkZ)) continue;
-					if (Math.hypot(chunkX * 16 + 8 - mc.player.getX(), chunkZ * 16 + 8 - mc.player.getZ()) <= LOOKED) seen.set(i);
+					if (Math.hypot(chunkX * 16 + 8 - mc.player.getX(), chunkZ * 16 + 8 - mc.player.getZ()) <= LOOKED || isEmpty(mc, chunkX, chunkZ)) seen.set(i);
 				}
 				if (seen.cardinality() < SPOT * SPOT) continue;
 				checked.add(key);
@@ -84,6 +106,12 @@ public class EndCities {
 			}
 		}
 		if (changed) save();
+	}
+
+	/** Cities only start on the big islands, so a loaded chunk with nothing but void or small islands can be ruled out. */
+	private static boolean isEmpty(Minecraft mc, int chunkX, int chunkZ) {
+		Holder<Biome> biome = mc.level.getChunk(chunkX, chunkZ).getNoiseBiome(chunkX * 4 + 1, 16, chunkZ * 4 + 1);
+		return biome.is(Biomes.END_BARRENS) || biome.is(Biomes.SMALL_END_ISLANDS) || biome.is(Biomes.THE_END);
 	}
 
 	/** Whether any part of a spot is far enough out for cities. */
@@ -97,42 +125,73 @@ public class EndCities {
 		return (square * SPACING + SPOT / 2.0) * 16;
 	}
 
-	/** The closest spot we haven't looked at, searching outward one ring of squares at a time. */
-	private static void findNext(Minecraft mc) {
+	/** Every spot in range we haven't looked at. If there are none, just the closest one. */
+	private static List<Spot> findSpots(Minecraft mc) {
 		Set<String> checked = checked(mc);
 		int nearX = square(mc.player.getX());
 		int nearZ = square(mc.player.getZ());
-		double best = Double.MAX_VALUE;
+		List<Spot> found = new ArrayList<>();
+		Spot closest = null;
+		// Searches outward one ring of squares at a time.
 		for (int ring = 0; ring <= FARTHEST; ring++) {
-			// Nothing in this ring or past it can be closer than what we have.
-			if (best < (ring - 1) * SPACING * 16.0) break;
+			double nearest = (ring - 1) * SPACING * 16.0;
+			if (nearest > RANGE && closest != null && nearest > closest.distance) break;
 			for (int x = nearX - ring; x <= nearX + ring; x++) {
 				for (int z = nearZ - ring; z <= nearZ + ring; z++) {
 					if (Math.max(Math.abs(x - nearX), Math.abs(z - nearZ)) != ring) continue;
 					if (!possible(x, z) || checked.contains(x + "," + z)) continue;
-					double distance = Math.hypot(middle(x) - mc.player.getX(), middle(z) - mc.player.getZ());
-					if (distance >= best) continue;
-					best = distance;
-					targetX = middle(x);
-					targetZ = middle(z);
+					Spot spot = new Spot(middle(x), middle(z), Math.hypot(middle(x) - mc.player.getX(), middle(z) - mc.player.getZ()));
+					if (spot.distance <= RANGE) found.add(spot);
+					if (closest == null || spot.distance < closest.distance) closest = spot;
 				}
 			}
 		}
-		found = best < Double.MAX_VALUE;
+		if (found.isEmpty() && closest != null) found.add(closest);
+		return found;
 	}
 
-	public static boolean isActive(Minecraft mc) {
-		return found && Config.get().endCities && mc.level.dimension() == Level.END;
+	public static boolean isActive() {
+		return !spots.isEmpty();
 	}
 
-	public static String text(Minecraft mc) {
-		return "Possible End city: " + Math.round(Math.hypot(targetX - mc.player.getX(), targetZ - mc.player.getZ())) + " blocks";
+	/**
+	 * Called every frame. These are part of the world instead of the HUD, so they move as smoothly as the blocks
+	 * do, even with mods that redraw the HUD less often.
+	 */
+	public static void draw(Camera camera) {
+		Vec3 eye = camera.position();
+		Vec3 facing = new Vec3(camera.forwardVector().x(), camera.forwardVector().y(), camera.forwardVector().z());
+		Spot aimed = null;
+		double closest = Math.cos(Math.toRadians(AIMED));
+		for (Spot spot : spots) {
+			double match = new Vec3(spot.x, HEIGHT, spot.z).subtract(eye).normalize().dot(facing);
+			if (match > closest) {
+				closest = match;
+				aimed = spot;
+			}
+		}
+		for (Spot spot : spots) {
+			if (spot != aimed) drawMarker(eye, spot, false);
+		}
+		// Last, so nothing covers its distance.
+		if (aimed != null) drawMarker(eye, aimed, true);
 	}
 
-	/** Which way to turn, in radians. 0 is straight ahead, and more is to the right. */
-	public static float angle(Minecraft mc) {
-		double yaw = Math.atan2(-(targetX - mc.player.getX()), targetZ - mc.player.getZ());
-		return (float) (yaw - Math.toRadians(mc.player.getYRot()));
+	private static void drawMarker(Vec3 eye, Spot spot, boolean aimed) {
+		Vec3 offset = new Vec3(spot.x, HEIGHT, spot.z).subtract(eye);
+		double away = Math.min(DRAWN, offset.length());
+		Vec3 center = eye.add(offset.normalize().scale(away));
+
+		// Closer spots are bigger and more solid.
+		double flat = Math.hypot(offset.x, offset.z);
+		double near = 1 - Math.clamp(flat / RANGE, 0.0, 1.0);
+		double half = Math.max(away, 20) * (0.009 + 0.013 * near) * (aimed ? 1.25 : 1);
+		int fill = aimed ? 0xB0 : (int) (0x30 + 0x60 * near);
+		Gizmos.cuboid(new AABB(center.x - half, center.y - half, center.z - half, center.x + half, center.y + half, center.z + half),
+				GizmoStyle.strokeAndFill(0xFF000000 | (aimed ? 0xFFFFFF : COLOR), aimed ? 3.0F : 2.0F, fill << 24 | COLOR)).setAlwaysOnTop();
+		if (!aimed) return;
+		float size = (float) (Math.max(away, 20) * 0.045);
+		Gizmos.billboardText(Math.round(flat) + " blocks", center.add(0, half + size * 0.8, 0), TextGizmo.Style.whiteAndCentered().withScale(size)).setAlwaysOnTop();
 	}
 
 	public static int count(Minecraft mc) {
@@ -142,14 +201,14 @@ public class EndCities {
 	public static void forgetAll(Minecraft mc) {
 		checked(mc).clear();
 		partly.clear();
-		found = false;
+		spots = List.of();
 		save();
 	}
 
 	public static void onDisconnect() {
 		world = null;
 		partly.clear();
-		found = false;
+		spots = List.of();
 	}
 
 	private static Path file() {

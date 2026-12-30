@@ -45,7 +45,7 @@ public class Config {
 	public Checklists.View villagerView = Checklists.View.LEFT;
 	/** Remember what's in opened chests and show the search bar. */
 	public boolean chestSearch = true;
-	/** Point to the nearest place an End city could be. */
+	/** Mark the places an End city could be. */
 	public boolean endCities = true;
 	/** The player does the breaking and placing, and the mod only checks the trades. */
 	public boolean manualReroll;

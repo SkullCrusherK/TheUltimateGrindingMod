@@ -14,7 +14,6 @@ import java.util.Map;
  * haven't been moved stack up in the top left.
  */
 public class Hud {
-	private static final String END_CITY = "endcity";
 	private static final int LINE = 11;
 	private static final int PAD = 3;
 	private static final int ICON = 11;
@@ -34,18 +33,9 @@ public class Hud {
 
 	private record Part(String text, int color) { }
 
-	/** The angle is for lines that start with an arrow. Null for the rest. */
-	private record Line(ItemStack icon, List<Part> parts, Float angle) {
-		Line(ItemStack icon, List<Part> parts) {
-			this(icon, parts, null);
-		}
-
+	private record Line(ItemStack icon, List<Part> parts) {
 		Line(List<Part> parts) {
 			this(ItemStack.EMPTY, parts);
-		}
-
-		static Line arrow(float angle, String text, int color) {
-			return new Line(ItemStack.EMPTY, List.of(new Part(text, color)), angle);
 		}
 
 		static Line of(String text, int color) {
@@ -57,7 +47,7 @@ public class Hud {
 		}
 
 		int width(Minecraft mc) {
-			return parts.stream().mapToInt(part -> mc.font.width(part.text)).sum() + (icon.isEmpty() ? 0 : ICON) + (angle == null ? 0 : ICON + 2);
+			return parts.stream().mapToInt(part -> mc.font.width(part.text)).sum() + (icon.isEmpty() ? 0 : ICON);
 		}
 	}
 
@@ -113,28 +103,12 @@ public class Hud {
 				graphics.pose().popMatrix();
 				x += ICON;
 			}
-			if (line.angle != null) {
-				drawArrow(graphics, x + 5, y + 4, line.angle, line.parts.getFirst().color);
-				x += ICON + 2;
-			}
 			for (Part part : line.parts) {
 				graphics.drawString(mc.font, part.text, x, y, part.color);
 				x += mc.font.width(part.text);
 			}
 			y += LINE;
 		}
-		graphics.pose().popMatrix();
-	}
-
-	/** An arrow that points straight up at angle 0 and turns clockwise. */
-	private static void drawArrow(GuiGraphics graphics, int centerX, int centerY, float angle, int color) {
-		graphics.pose().pushMatrix();
-		graphics.pose().translate(centerX, centerY);
-		graphics.pose().rotate(angle);
-		// Drawn at quarter size so the edges stay smooth when it's turned.
-		graphics.pose().scale(0.25F, 0.25F);
-		for (int row = 0; row < 18; row++) graphics.fill(-row, -20 + row, row + 1, -19 + row, color);
-		graphics.fill(-5, -2, 6, 20, color);
 		graphics.pose().popMatrix();
 	}
 
@@ -145,12 +119,6 @@ public class Hud {
 		List<Element> stacked = new ArrayList<>();
 		for (Element element : elements(mc, examples)) {
 			Place place = places.get(element.id);
-			if (place == null && element.id.equals(END_CITY)) {
-				// This one starts at the top middle, where it's easy to follow while flying.
-				int width = Math.round(element.width(mc) * 1.25F);
-				result.add(new Placed(element, (screenWidth - width) / 2, 24, width, Math.round(element.height() * 1.25F), 1.25F));
-				continue;
-			}
 			if (place == null) {
 				stacked.add(element);
 				continue;
@@ -193,9 +161,6 @@ public class Hud {
 
 		if (ChestSearch.isActive()) add(all, "chests", "Search", ChestSearch.status(), 0xFFFFC73A);
 		else if (examples && config.chestSearch) add(all, "chests", "Search", "\"diamond\": 3 chests, 128 items", 0xFFFFC73A);
-
-		if (EndCities.isActive(mc)) all.add(new Element(END_CITY, "End city arrow", List.of(Line.arrow(EndCities.angle(mc), EndCities.text(mc), 0xFFE7B8FF))));
-		else if (examples && config.endCities) all.add(new Element(END_CITY, "End city arrow", List.of(Line.arrow(0.8F, "Possible End city: 840 blocks", 0xFFE7B8FF))));
 
 		if (config.cureTimer) {
 			List<String> cures = CureTimer.lines(mc);
