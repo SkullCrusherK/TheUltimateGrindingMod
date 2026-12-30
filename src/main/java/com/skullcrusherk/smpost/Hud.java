@@ -92,13 +92,8 @@ public class Hud {
 
 	public static void render(GuiGraphicsExtractor graphics, DeltaTracker delta) {
 		Minecraft mc = Minecraft.getInstance();
-<<<<<<< HEAD
 		if (!Config.get().hud || mc.gui.hud.isHidden() || mc.level == null || mc.player == null || mc.gui.screen() instanceof HudEditorScreen) return;
-		for (Placed placed : layout(mc, graphics.guiWidth(), graphics.guiHeight(), false)) draw(graphics, mc, placed);
-=======
-		if (!Config.get().hud || mc.options.hideGui || mc.level == null || mc.player == null || mc.screen instanceof HudEditorScreen) return;
 		for (Placed placed : layout(mc, graphics.guiWidth(), graphics.guiHeight(), false, null)) draw(graphics, mc, placed);
->>>>>>> c3adb3d (Light up placed ender chests, and keep checklists apart when moving them)
 	}
 
 	static void draw(GuiGraphicsExtractor graphics, Minecraft mc, Placed placed) {
