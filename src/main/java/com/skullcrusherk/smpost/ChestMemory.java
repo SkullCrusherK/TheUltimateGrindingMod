@@ -108,6 +108,7 @@ public class ChestMemory {
 			here(mc);
 			worlds.get(world).computeIfAbsent(ENDER, key -> new HashMap<>()).put(0L, chest);
 			openedEnderChests(mc).put(pos, new Chest());
+			here(mc).remove(pos); // whatever was here before is gone
 			save();
 			ChestSearch.changed();
 			return;
